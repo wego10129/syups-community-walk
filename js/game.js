@@ -1502,10 +1502,12 @@
     var id = ST[k].id, list = (photos[id] || []).slice(), todo = Array.prototype.slice.call(files, 0, MAXP - list.length);
     if (!todo.length) { toast(ART.think(), "一站最多放三張照片。"); return; }
     var left = todo.length, failed = 0;
+    toast(ART.check(), "收到 " + todo.length + " 張照片，處理中…");
     todo.forEach(function (f) {
       resizeImage(f, function (url) {
         if (url) list.push(url); else failed++;
         if (--left === 0) {
+          if (!failed) toast(ART.check(), "照片放好了！");
           if (failed) toast(ART.think(), failed + " 張照片讀不到，請換一張，或先把照片轉成 JPG 再試。");
           if (list.length === (photos[id] || []).length) return;
           photos[id] = list; dbPut(id, list); photoSprite(k);
