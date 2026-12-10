@@ -1597,6 +1597,10 @@
       empty.onclick = function () { pickFiles(k); };
       ph.appendChild(empty);
     }
+    // 手機、平板：提醒照片只存在這台裝置（大屏用的電腦看不到）
+    if (window.matchMedia && matchMedia("(pointer: coarse)").matches) {
+      ph.appendChild(el("div", "devNote", zy("提醒：照片只存在這台裝置。要在教室大屏播，請用教室電腦放照片最保險。")));
+    }
     sheet.appendChild(ph);
 
     // 行前約定（第一站）
