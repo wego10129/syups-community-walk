@@ -129,20 +129,28 @@
       if (val) tx.objectStore("photos").put(val, id); else tx.objectStore("photos").delete(id);
     } catch (e) {}
   }
+  // 縮成最長邊 1200 的 JPEG；讀不到（例如 iPhone 的 HEIC 轉檔失敗）就回傳 null，由呼叫端提示
   function resizeImage(file, cb) {
-    var rd = new FileReader();
-    rd.onload = function () {
-      var img = new Image();
-      img.onload = function () {
-        var max = 1200, w = img.width, h = img.height, s = Math.min(1, max / Math.max(w, h));
-        var cv = document.createElement("canvas");
-        cv.width = Math.round(w * s); cv.height = Math.round(h * s);
-        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-        cb(cv.toDataURL("image/jpeg", 0.8));
-      };
-      img.src = rd.result;
-    };
-    rd.readAsDataURL(file);
+    var done = false;
+    function finish(src, w, h) {
+      if (done) return; done = true;
+      if (!src || !w || !h) return cb(null);
+      var s = Math.min(1, 1200 / Math.max(w, h)), cv = document.createElement("canvas");
+      cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+      try { cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height); cb(cv.toDataURL("image/jpeg", 0.8)); }
+      catch (e) { cb(null); }
+    }
+    function viaImage() {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () { finish(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(url); };
+      img.onerror = function () { URL.revokeObjectURL(url); done = true; cb(null); };
+      img.src = url;
+    }
+    if (window.createImageBitmap) {
+      createImageBitmap(file, { imageOrientation: "from-image" }).then(function (bm) {
+        finish(bm, bm.width, bm.height);
+      }, viaImage);
+    } else viaImage();
   }
 
   /* ---------- 3D 場景 ---------- */
@@ -1493,11 +1501,13 @@
   function addPhotos(k, files) {
     var id = ST[k].id, list = (photos[id] || []).slice(), todo = Array.prototype.slice.call(files, 0, MAXP - list.length);
     if (!todo.length) { toast(ART.think(), "一站最多放三張照片。"); return; }
-    var left = todo.length;
+    var left = todo.length, failed = 0;
     todo.forEach(function (f) {
       resizeImage(f, function (url) {
-        if (url) list.push(url);
+        if (url) list.push(url); else failed++;
         if (--left === 0) {
+          if (failed) toast(ART.think(), failed + " 張照片讀不到，請換一張，或先把照片轉成 JPG 再試。");
+          if (list.length === (photos[id] || []).length) return;
           photos[id] = list; dbPut(id, list); photoSprite(k);
           if (cardOpen() && (peek >= 0 ? peek : state.at) === k) openStation(k);
         }
@@ -1513,7 +1523,14 @@
   function pickFiles(k) {
     var inp = document.createElement("input");
     inp.type = "file"; inp.accept = "image/*"; inp.multiple = true;
-    inp.onchange = function () { if (inp.files && inp.files.length) addPhotos(k, inp.files); };
+    // iOS：沒放進頁面的 input 選完照片後可能被回收，onchange 不會觸發
+    inp.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.appendChild(inp);
+    inp.onchange = function () {
+      var fs = inp.files ? Array.prototype.slice.call(inp.files) : [];
+      if (fs.length) addPhotos(k, fs);
+      setTimeout(function () { inp.remove(); }, 60000);
+    };
     inp.click();
   }
 
@@ -1740,8 +1757,11 @@
     closeMenu();
     var inp = document.createElement("input");
     inp.type = "file"; inp.accept = "application/json,.json";
+    inp.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.appendChild(inp);
     inp.onchange = function () {
       var f = inp.files && inp.files[0];
+      setTimeout(function () { inp.remove(); }, 60000);
       if (!f) return;
       var rd = new FileReader();
       rd.onload = function () {
