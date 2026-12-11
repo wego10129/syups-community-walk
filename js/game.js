@@ -1272,7 +1272,7 @@
     box(0.04, 0.35, 0.5, 0xe8704a, 0.42, 1.05, 0.25, t);
     return t;
   }
-  [[1.3, 0, "teacher"], [-0.9, 0.38, 0xd8473a, 0x4a7fc1], [-0.9, -0.38, 0xf0a030, 0x3f9b5f], [-1.8, 0.38, 0x9a6fc1, 0xe8704a], [-1.8, -0.38, 0x3f9b5f, 0xd8473a]]
+  [[1.9, 0, "teacher"], [-0.8, 0.7, 0xd8473a, 0x4a7fc1], [-0.8, -0.7, 0xf0a030, 0x3f9b5f], [-2.1, 0.7, 0x9a6fc1, 0xe8704a], [-2.1, -0.7, 0x3f9b5f, 0xd8473a]]
     .forEach(function (m) {
       var p;
       if (m[2] === "teacher") p = teacherPerson();
@@ -1319,7 +1319,7 @@
 
   /* ---------- 鏡頭 ---------- */
   var camMode = "follow";
-  var yaw = 0.5, pitch = 0.26, dist = 12; // 預設像空拍機在 3 公尺高（sin(0.26)×12 ≈ 3.1）往下拍；小隊老師約 1.6 公尺
+  var yaw = 0.5, pitch = 0.53, dist = 12.8; // 預設像空拍機從約 6.5 公尺高往下拍（sin(0.53)×12.8），停站時再往後退；照使用者提供的學校畫面調
   var yawView = yaw;
   var CAM_TURN = 0.6;  // 鏡頭每秒最多轉幾弧度（0.6 ≈ 每秒 35 度）
   var BASE_YAW = 0.5;  // 鏡頭平常的方向（北邊在上面，像看地圖），走路時固定這個方向
@@ -1563,7 +1563,8 @@
     }
     if (ST[k].noBuilding || !buildings[k]) return BASE_YAW;
     var f = buildings[k].rotation.y + 0.45, d = Math.atan2(Math.sin(f - BASE_YAW), Math.cos(f - BASE_YAW));
-    return BASE_YAW + Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
+    var fm = ST[k].faceMax || FACE_MAX;
+    return BASE_YAW + Math.max(-fm, Math.min(fm, d));
   }
   function faceStation(k) {
     var f = frontYaw(k);
