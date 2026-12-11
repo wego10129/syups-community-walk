@@ -916,8 +916,9 @@
       box(2.1, 0.15, 1.9, 0xd2cdc2, -3.3, 6.6, Z + 0.4, g);
       var mural = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.6), texMat(libraryMuralTex()));
       mural.position.set(-3.3, 1.8, Z + 0.4 + 0.935); g.add(mural);
-      var towerText = signMesh("天母愛閱讀", 0.8, 3.4, { bg: "#e4e0d6", fg: "#8d8a84", vertical: true }); // 塔樓上的灰色大字
-      towerText.position.set(-3.3, 4.75, Z + 0.4 + 0.935); g.add(towerText);
+      var towerText = signMesh("天母愛閱讀", 0.8, 3.4, { bg: "#e4e0d6", fg: "#6c6a64", vertical: true }); // 塔樓上的灰色大字
+      towerText.position.set(-3.3, 4.75, Z + 0.4 + 0.95); towerText.material.polygonOffset = true; towerText.material.polygonOffsetFactor = -2; towerText.material.polygonOffsetUnits = -2; // 貼在塔樓平面上，避免和牆面搶深度被吃掉
+      g.add(towerText);
       // 樹籬、館名招牌、門口的小樹
       [[-1.6, 1.3], [0.2, 1.5], [1.9, 1.3]].forEach(function (p) { box(p[1] + 0.3, 0.7, 0.8, 0x4f9a55, p[0], 0.15, 1.75, g); });
       var lsign = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.9), texMat(librarySignTex()));
@@ -1553,6 +1554,11 @@
   // 到站時鏡頭轉到建築正面（建築照真實位置朝向馬路，有些背對預設鏡頭）
   // 到站時鏡頭的方向：平常方向往建築正面偏一點，最多 FACE_MAX；沒有建築就用平常方向
   function frontYaw(k) {
+    // 三玉國小在馬路南側、校門朝北：平常的鏡頭（從南邊往北看）會被校舍擋住，所以學校（和回到學校）直接從校門這一側看
+    if (ST[k].kind === "school") {
+      var si = ST.findIndex(function (z) { return z.kind === "school" && !z.noBuilding; });
+      if (si >= 0 && buildings[si]) return buildings[si].rotation.y + 0.45;
+    }
     if (ST[k].noBuilding || !buildings[k]) return BASE_YAW;
     var f = buildings[k].rotation.y + 0.45, d = Math.atan2(Math.sin(f - BASE_YAW), Math.cos(f - BASE_YAW));
     return BASE_YAW + Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
