@@ -1894,6 +1894,37 @@
       (have ? "目前有 " + have + " 站放了照片。" : "<b>還沒有放照片</b>：在每一站的卡片上點「放照片」。")));
     var lb = el("label", "check", '<input type="checkbox" id="shareOk"> 我確認照片只拍到背影，沒有拍到臉、名牌、書包或水壺上的名字');
     box.appendChild(lb);
+    // 背景音樂：內建合成音樂（沒有版權問題）／老師自己選的音樂檔（版權由老師確認）／不要音樂
+    var mus = el("div", "musicPick");
+    mus.innerHTML = '<div class="lb">影片背景音樂</div>' +
+      '<label><input type="radio" name="mus" value="builtin"> 內建輕快音樂（沒有版權問題）</label>' +
+      '<label><input type="radio" name="mus" value="file"> 我的音樂檔（mp3、m4a、wav）<span id="musName"></span></label>' +
+      '<label><input type="radio" name="mus" value="none"> 不要音樂</label>' +
+      '<input type="file" id="musFile" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden>' +
+      '<div class="note small" id="musNote"></div>';
+    box.appendChild(mus);
+    Array.prototype.forEach.call(mus.querySelectorAll("input[name=mus]"), function (r) {
+      r.checked = r.value === filmMusic.mode;
+      r.onchange = function () {
+        filmMusic.mode = r.value;
+        if (r.value === "file" && !filmMusic.buf) $("musFile").click();
+        musRefresh();
+      };
+    });
+    $("musFile").onchange = function () {
+      var f = this.files && this.files[0];
+      if (!f) { if (!filmMusic.buf) { filmMusic.mode = "builtin"; mus.querySelector("input[value=builtin]").checked = true; } musRefresh(); return; }
+      f.arrayBuffer().then(function (ab) { filmMusic.buf = ab; filmMusic.name = f.name; filmMusic.mode = "file"; musRefresh(); });
+    };
+    function musRefresh() {
+      mus.querySelector("input[value=" + filmMusic.mode + "]").checked = true;
+      $("musName").textContent = filmMusic.buf ? "：" + filmMusic.name : "";
+      $("musNote").textContent = filmMusic.mode === "file"
+        ? "請確認這首音樂可以在班級群組分享（自己錄的、授權免費的音樂比較安心）。音樂會自動剪成影片長度，結尾淡出。" + (filmMusic.buf ? "" : "還沒選檔案，按上面的選項再選一次。")
+        : filmMusic.mode === "none" ? "影片沒有聲音。" : "";
+      if (filmMusic.mode === "file" && !filmMusic.buf) $("musNote").textContent = "請選一個音樂檔。";
+    }
+    musRefresh();
     var row = el("div", "row");
     var mk = el("button", "btn", "做分享圖");
     var mv = el("button", "btn", "做分享影片（約 " + filmLength() + " 秒）");
@@ -2009,12 +2040,104 @@
   }
 
   var WC_CONFIG = { codec: "avc1.640028", width: FILM_W, height: FILM_H, bitrate: 6000000, framerate: 30 };
+  /* ---------- 影片的背景音樂 ----------
+   * 內建音樂：用 Web Audio 當場合成（C 大調五聲音階的小旋律、和弦、低音），沒有用任何現成音樂，所以沒有版權問題。
+   * 老師的音樂檔：解碼後循環、剪成影片長度。兩種都先用 OfflineAudioContext 算好整段，再用 AudioEncoder 轉成 AAC 放進 MP4。 */
+  var filmMusic = { mode: "builtin", buf: null, name: "" };
+  var AUDIO_RATE = 44100;
+  // 優先 AAC（所有播放器、iPhone、LINE 都能播）；這台電腦的瀏覽器不能編 AAC 時退而用 Opus（Chrome、新版 Safari 能播，舊播放器可能沒聲音）
+  var AUDIO_CFGS = [
+    { name: "aac", cfg: { codec: "mp4a.40.2", sampleRate: AUDIO_RATE, numberOfChannels: 2, bitrate: 128000 } },
+    { name: "opus", cfg: { codec: "opus", sampleRate: AUDIO_RATE, numberOfChannels: 2, bitrate: 128000 } }
+  ];
+  var audioPick = null; // 這次錄影選到的 { name, cfg }
+  function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function synthMusic(ctx, dur) {
+    var master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, 0);
+    master.gain.linearRampToValueAtTime(0.9, 1.2);
+    master.gain.setValueAtTime(0.9, Math.max(1.3, dur - 3));
+    master.gain.linearRampToValueAtTime(0.0001, dur);
+    var comp = ctx.createDynamicsCompressor();
+    master.connect(comp); comp.connect(ctx.destination);
+    function note(t, midi, len, type, vol) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.value = mtof(midi);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t + len + 0.05);
+    }
+    var beat = 60 / 104, bars = [
+      { root: 48, tri: [60, 64, 67], mel: [76, 79, 81, 79, 76, 74, 72, 74] },   // C
+      { root: 45, tri: [57, 60, 64], mel: [81, 79, 76, 79, 81, 84, 81, 79] },   // Am
+      { root: 41, tri: [57, 60, 65], mel: [77, 81, 84, 81, 77, 76, 74, 72] },   // F
+      { root: 43, tri: [59, 62, 67], mel: [79, 83, 79, 74, 79, 83, 86, 83] }    // G
+    ];
+    var barLen = beat * 4, n = Math.ceil(dur / barLen);
+    for (var b = 0; b < n; b++) {
+      var bar = bars[b % 4], t0 = b * barLen;
+      bar.tri.forEach(function (m) { note(t0, m, barLen * 0.95, "triangle", 0.05); });          // 柔和的和弦墊底
+      [0, 1, 2, 3].forEach(function (i) { note(t0 + i * beat, i % 2 ? bar.root + 7 : bar.root, beat * 0.8, "sine", 0.2); }); // 低音
+      bar.mel.forEach(function (m, i) { note(t0 + i * beat / 2, m, beat * 0.45, "triangle", 0.13); }); // 旋律（像music box）
+    }
+  }
+  function renderMusic(dur) {
+    var frames = Math.ceil(dur * AUDIO_RATE);
+    var Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    var ctx = new Off(2, frames, AUDIO_RATE);
+    if (filmMusic.mode === "file" && filmMusic.buf) {
+      var AC = window.AudioContext || window.webkitAudioContext, dec = new AC();
+      return new Promise(function (ok, no) { dec.decodeAudioData(filmMusic.buf.slice(0), ok, no); }).then(function (ab) {
+        try { dec.close(); } catch (e) {}
+        var src = ctx.createBufferSource(); src.buffer = ab; src.loop = true;
+        var g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, 0);
+        g.gain.linearRampToValueAtTime(0.85, 1);
+        g.gain.setValueAtTime(0.85, Math.max(1.1, dur - 3));
+        g.gain.linearRampToValueAtTime(0.0001, dur);
+        src.connect(g); g.connect(ctx.destination); src.start(0);
+        return ctx.startRendering();
+      });
+    }
+    synthMusic(ctx, dur);
+    return ctx.startRendering();
+  }
+  // 把算好的聲音切成小段，交給 AudioEncoder，再放進 MP4
+  function encodeMusic(abuf, muxer) {
+    return new Promise(function (ok, no) {
+      var err = null;
+      var enc = new AudioEncoder({
+        output: function (chunk, meta) { try { muxer.addAudioChunk(chunk, meta); } catch (e) { err = e; } },
+        error: function (e) { err = e; }
+      });
+      enc.configure(audioPick.cfg);
+      var ch0 = abuf.getChannelData(0), ch1 = abuf.numberOfChannels > 1 ? abuf.getChannelData(1) : ch0, N = abuf.length, BLK = 4096;
+      for (var i = 0; i < N; i += BLK) {
+        var n = Math.min(BLK, N - i), data = new Float32Array(n * 2);
+        data.set(ch0.subarray(i, i + n), 0); data.set(ch1.subarray(i, i + n), n);
+        var ad = new AudioData({ format: "f32-planar", sampleRate: AUDIO_RATE, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / AUDIO_RATE * 1e6), data: data });
+        enc.encode(ad); ad.close();
+      }
+      enc.flush().then(function () { enc.close(); err ? no(err) : ok(); }, no);
+    });
+  }
+
   function startFilm() {
     var wcCfg = null;
     var pre = (window.VideoEncoder && window.VideoFrame && window.Mp4Muxer) ? VideoEncoder.isConfigSupported(WC_CONFIG).then(function (r) { return r && r.supported ? r.config : null; }).catch(function () { return null; }) : Promise.resolve(null);
-    pre.then(function (cfg) { wcCfg = cfg; startFilm2(wcCfg); });
+    pre.then(function (cfg) {
+      wcCfg = cfg;
+      if (!cfg || filmMusic.mode === "none" || !window.AudioEncoder || !window.AudioData || !(window.OfflineAudioContext || window.webkitOfflineAudioContext)) { startFilm2(cfg, false); return; }
+      audioPick = null;
+      AudioEncoder.isConfigSupported(AUDIO_CFGS[0].cfg).then(function (r) {
+        if (r && r.supported) { audioPick = AUDIO_CFGS[0]; return; }
+        return AudioEncoder.isConfigSupported(AUDIO_CFGS[1].cfg).then(function (r2) { if (r2 && r2.supported) audioPick = AUDIO_CFGS[1]; });
+      }).catch(function () {}).then(function () { startFilm2(cfg, !!audioPick); });
+    });
   }
-  function startFilm2(wcCfg) {
+  function startFilm2(wcCfg, withAudio) {
     var mime = wcCfg ? "video/mp4" : pickMime();
     if (!mime) { filmError("這台電腦的瀏覽器不能錄影片。請用電腦上的 Chrome，或 iPad 的 Safari 再試一次。"); return; }
     making = true;
@@ -2046,21 +2169,34 @@
       // MediaRecorder 做的檔沒有索引（片段式 MP4／WebM 沒有長度），下載後拉不了進度條，只當備用。
       if (film.wc) {
         try {
-          var muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: "avc", width: FILM_W, height: FILM_H }, fastStart: "in-memory" });
+          var muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: "avc", width: FILM_W, height: FILM_H }, audio: withAudio ? { codec: audioPick.name, numberOfChannels: 2, sampleRate: AUDIO_RATE } : undefined, fastStart: "in-memory" });
           var enc = new VideoEncoder({
             output: function (chunk, meta) { try { muxer.addVideoChunk(chunk, meta); } catch (e) { film.encErr = film.encErr || e; } },
             error: function (e) { film.encErr = e; }
           });
           enc.configure(film.wc);
           film.muxer = muxer; film.enc = enc; film.nFrame = 0;
+          var musicFailed = false;
           film.rec = {
             stop: function () {
               var f = film;
               if (f.cancelled) { try { enc.close(); } catch (e) {} return; }
+              var dur = (f.lastTs || f.T) / 1e6 + 0.1;
               enc.flush().then(function () {
+                if (!withAudio) return;
+                return renderMusic(dur).then(function (abuf) { return encodeMusic(abuf, muxer); }).catch(function (e) {
+                  // 音樂出錯就放棄音樂，影片還是要能存
+                  console.warn("music failed", e);
+                  musicFailed = true;
+                  throw e;
+                });
+              }).then(function () {
                 muxer.finalize();
-                filmBox("done", new Blob([muxer.target.buffer], { type: "video/mp4" }));
-              }).catch(function (e) { filmError("影片存檔時出錯：" + e.message); });
+                filmBox("done", new Blob([muxer.target.buffer], { type: "video/mp4" }), withAudio && audioPick.name === "opus" ? "這台電腦的瀏覽器不能做 AAC 聲音，背景音樂用了 Opus 格式：電腦的 Chrome 和新版 iPhone 能播，有些舊播放器可能沒有聲音。要傳給家長，建議用 Windows／Mac 版 Chrome 或 iPad 的 Safari 做。" : "");
+              }).catch(function (e) {
+                if (musicFailed) { filmError("背景音樂做不出來（" + (e && e.message || e) + "）。請在設定選「不要音樂」，或換一個音樂檔再試一次。"); }
+                else filmError("影片存檔時出錯：" + (e && e.message || e));
+              });
             }
           };
           return;
@@ -2089,6 +2225,7 @@
     if (f.enc.encodeQueueSize > 6) return; // 編碼來不及就略過這一幀
     if (f.T0 == null) f.T0 = f.T; // MP4 的第一幀時間一定要是 0
     var fr = new VideoFrame(f.cv, { timestamp: Math.round((f.T - f.T0) * 1e6), duration: 33333 });
+    f.lastTs = Math.round((f.T - f.T0) * 1e6);
     f.enc.encode(fr, { keyFrame: f.nFrame % 60 === 0 });
     fr.close();
     f.nFrame++;
@@ -2246,7 +2383,7 @@
   }
 
   // 影片的視窗：做的時候看預覽和進度（只能按「取消」）；做好後播放、傳到 LINE 或下載
-  function filmBox(mode, blob) {
+  function filmBox(mode, blob, warn) {
     var box = $("filmBox");
     box.innerHTML = "";
     if (mode === "making") {
@@ -2268,6 +2405,7 @@
       var v = document.createElement("video");
       v.controls = true; v.playsInline = true; v.src = URL.createObjectURL(blob); v.className = "filmPrev";
       box.appendChild(v);
+      if (warn) box.appendChild(el("p", "note", warn));
       var webm = /webm/.test(blob.type);
       if (webm) box.appendChild(el("p", "note", "這台電腦做出來的是 WebM 格式，iPhone 可能播不了。要給家長看，建議改用 iPad 的 Safari 或新版 Chrome 做（會是 MP4）。"));
       var row2 = el("div", "row");
