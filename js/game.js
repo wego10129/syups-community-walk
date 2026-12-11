@@ -1999,8 +1999,14 @@
     return null;
   }
 
+  var WC_CONFIG = { codec: "avc1.640028", width: FILM_W, height: FILM_H, bitrate: 6000000, framerate: 30 };
   function startFilm() {
-    var mime = pickMime();
+    var wcCfg = null;
+    var pre = (window.VideoEncoder && window.VideoFrame && window.Mp4Muxer) ? VideoEncoder.isConfigSupported(WC_CONFIG).then(function (r) { return r && r.supported ? r.config : null; }).catch(function () { return null; }) : Promise.resolve(null);
+    pre.then(function (cfg) { wcCfg = cfg; startFilm2(wcCfg); });
+  }
+  function startFilm2(wcCfg) {
+    var mime = wcCfg ? "video/mp4" : pickMime();
     if (!mime) { filmError("這台電腦的瀏覽器不能錄影片。請用電腦上的 Chrome，或 iPad 的 Safari 再試一次。"); return; }
     making = true;
     var urls = [];
@@ -2016,7 +2022,7 @@
       cv.width = FILM_W; cv.height = FILM_H;
       film = {
         on: true, cv: cv, c: cv.getContext("2d"), imgs: imgs, k: 0, phase: "intro", t: 0, T: 0, len: filmLength(),
-        keep: { s: walkS, yaw: yaw, yawView: yawView, camMode: camMode }, chunks: [], mime: mime, cancelled: false
+        keep: { s: walkS, yaw: yaw, yawView: yawView, camMode: camMode }, chunks: [], mime: mime, cancelled: false, wc: wcCfg
       };
       filmBox("making");
       camMode = "follow";
@@ -2027,6 +2033,30 @@
       walkS = walkTarget = cum[ST[0].at]; walking = false; arriveCb = null;
       ribbon.visible = true; showRibbon(0);
       first = true; // 鏡頭直接跳到全圖，不從現在的位置飛過去
+      // 優先用 WebCodecs + mp4-muxer：做出來的 MP4 有完整的時間索引，播放器可以拉進度條。
+      // MediaRecorder 做的檔沒有索引（片段式 MP4／WebM 沒有長度），下載後拉不了進度條，只當備用。
+      if (film.wc) {
+        try {
+          var muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: "avc", width: FILM_W, height: FILM_H }, fastStart: "in-memory" });
+          var enc = new VideoEncoder({
+            output: function (chunk, meta) { try { muxer.addVideoChunk(chunk, meta); } catch (e) { film.encErr = film.encErr || e; } },
+            error: function (e) { film.encErr = e; }
+          });
+          enc.configure(film.wc);
+          film.muxer = muxer; film.enc = enc; film.nFrame = 0;
+          film.rec = {
+            stop: function () {
+              var f = film;
+              if (f.cancelled) { try { enc.close(); } catch (e) {} return; }
+              enc.flush().then(function () {
+                muxer.finalize();
+                filmBox("done", new Blob([muxer.target.buffer], { type: "video/mp4" }));
+              }).catch(function (e) { filmError("影片存檔時出錯：" + e.message); });
+            }
+          };
+          return;
+        } catch (e) { film.wc = null; film.muxer = null; film.enc = null; }
+      }
       var stream = cv.captureStream(30);
       var rec;
       try { rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 }); }
@@ -2041,6 +2071,18 @@
       };
       rec.start(1000);
     });
+  }
+  // 把這一幀交給編碼器；時間戳用影片自己的時間（不是現實時間），電腦慢也不會讓影片變卡
+  function filmEncode() {
+    var f = film;
+    if (!f.enc) return;
+    if (f.encErr) { f.cancelled = true; var m = f.encErr.message; f.encErr = null; endFilm(); closeFilm(); filmError("影片編碼出錯：" + m); return; }
+    if (f.enc.encodeQueueSize > 6) return; // 編碼來不及就略過這一幀
+    if (f.T0 == null) f.T0 = f.T; // MP4 的第一幀時間一定要是 0
+    var fr = new VideoFrame(f.cv, { timestamp: Math.round((f.T - f.T0) * 1e6), duration: 33333 });
+    f.enc.encode(fr, { keyFrame: f.nFrame % 60 === 0 });
+    fr.close();
+    f.nFrame++;
   }
   function endFilm() {
     var k = film.keep;
@@ -2358,7 +2400,7 @@
     camera.position.copy(camPos);
     camera.lookAt(camTarget);
     renderer.render(scene, camera);
-    if (film.on) filmFrame();
+    if (film.on) { filmFrame(); filmEncode(); }
     requestAnimationFrame(loop);
   }
   // 陰影：建築、樹、人物投影；地面接收
