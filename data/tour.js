@@ -87,7 +87,7 @@ window.TOUR = {
   ],
 
   stations: [
-    { id: "start", name: "三玉國小", kind: "school", at: 0, pos: [24, 12], rot: 0,
+    { id: "start", name: "三玉國小", kind: "school", at: 0, pos: [22.5, 40], rot: 3.1416, // 在馬路南側，校門朝北、正對馬路
       lookFor: "出發前檢查：帽子戴好了嗎？水壺帶了嗎？",
       talk: "從學校出發，你覺得會先看到哪一個地方？",
       learn: "我們從學校出發，走一圈社區。" },
@@ -95,7 +95,7 @@ window.TOUR = {
       lookFor: "廟門口有沒有石獅子？屋頂上有什麼裝飾？",
       talk: "你有跟家人來過廟裡嗎？那時候大家在做什麼？",
       learn: "廟宇是大家祈福的地方，節慶時社區的人也會聚在這裡。進廟裡要輕聲細語。" },
-    { id: "bank", name: "臺灣銀行", kind: "bank", at: 5, pos: [-25, 12.5],
+    { id: "bank", name: "臺灣銀行", kind: "bank", at: 5, pos: [-12.5, 12.5], // 在馬路東側（三角形裡）
       lookFor: "銀行門口有沒有提款機？招牌是什麼顏色？",
       talk: "你的紅包錢都放在哪裡？",
       learn: "銀行可以幫我們把錢存起來，需要的時候再領出來。" },
@@ -123,7 +123,7 @@ window.TOUR = {
       lookFor: "溪水是清清的，還是濁濁的？溪邊長了哪些植物？",
       talk: "三玉國小的「三玉」，是從哪兩個地名來的？",
       learn: "三角埔的「三」，加上玉潮坑溪的「玉」，就是三玉。溪邊很滑，要跟著隊伍走。" },
-    { id: "finish", name: "回到三玉國小", kind: "school", at: 34, pos: [19.5, 23], noBuilding: true,
+    { id: "finish", name: "回到三玉國小", kind: "school", at: 34, pos: [19.5, 23.5], noBuilding: true,
       lookFor: "大家都回來了嗎？",
       talk: "今天走過的地方，你最喜歡哪一個？為什麼？",
       learn: "我們走完一圈，認識了社區裡的好鄰居。" }
