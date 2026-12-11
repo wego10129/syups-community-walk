@@ -1553,6 +1553,11 @@
   // 到站時鏡頭轉到建築正面（建築照真實位置朝向馬路，有些背對預設鏡頭）
   // 到站時鏡頭的方向：平常方向往建築正面偏一點，最多 FACE_MAX；沒有建築就用平常方向
   function frontYaw(k) {
+    // 三玉國小在馬路南側、校門朝北：平常的鏡頭（從南邊往北看）會被校舍擋住，所以學校（和回到學校）直接從校門這一側看
+    if (ST[k].kind === "school") {
+      var si = ST.findIndex(function (z) { return z.kind === "school" && !z.noBuilding; });
+      if (si >= 0 && buildings[si]) return buildings[si].rotation.y + 0.45;
+    }
     if (ST[k].noBuilding || !buildings[k]) return BASE_YAW;
     var f = buildings[k].rotation.y + 0.45, d = Math.atan2(Math.sin(f - BASE_YAW), Math.cos(f - BASE_YAW));
     return BASE_YAW + Math.max(-FACE_MAX, Math.min(FACE_MAX, d));

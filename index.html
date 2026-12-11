@@ -90,7 +90,7 @@
   #card { position: fixed; top: 0; right: 0; bottom: 0; width: min(46vw, 560px); padding: 4.6rem .8rem .8rem 0; display: none; z-index: 10; pointer-events: none; }
   #card.show { display: flex; }
   #sheet { pointer-events: auto; flex: 1; display: flex; flex-direction: column; gap: .6rem; overflow-y: auto; border-radius: 22px; padding: .8rem 1rem 1rem;
-    background: #F7F4EC linear-gradient(rgba(27,40,54,.05) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, rgba(27,40,54,.05) 1px, transparent 1px) 0 0 / 22px 22px;
+    background: linear-gradient(rgba(27,40,54,.05) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, rgba(27,40,54,.05) 1px, transparent 1px) 0 0 / 22px 22px, #F7F4EC; /* 底色要放在最後一層，放前面整行會失效、卡片變透明 */
     border: 3px solid var(--line); box-shadow: 5px 5px 0 var(--line); animation: slide .3s ease-out; }
   @keyframes slide { from { transform: translateX(30px); opacity: .3; } }
   @media (orientation: portrait) {
@@ -213,10 +213,10 @@
 </script>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/mp4-muxer.js"></script>
-<script src="data/tour.js?v=20261211"></script>
-<script src="js/zhuyin.js?v=20261211"></script>
-<script src="js/bpmf-font.js?v=20261211"></script>
-<script src="js/art.js?v=20261211"></script>
-<script src="js/game.js?v=20261211"></script>
+<script src="data/tour.js?v=20261212"></script>
+<script src="js/zhuyin.js?v=20261212"></script>
+<script src="js/bpmf-font.js?v=20261212"></script>
+<script src="js/art.js?v=20261212"></script>
+<script src="js/game.js?v=20261212"></script>
 </body>
 </html>
