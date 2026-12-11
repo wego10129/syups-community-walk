@@ -1319,7 +1319,7 @@
 
   /* ---------- 鏡頭 ---------- */
   var camMode = "follow";
-  var yaw = 0.5, pitch = 1.0, dist = 30;
+  var yaw = 0.5, pitch = 0.26, dist = 12; // 預設像空拍機在 3 公尺高（sin(0.26)×12 ≈ 3.1）往下拍；小隊老師約 1.6 公尺
   var yawView = yaw;
   var CAM_TURN = 0.6;  // 鏡頭每秒最多轉幾弧度（0.6 ≈ 每秒 35 度）
   var BASE_YAW = 0.5;  // 鏡頭平常的方向（北邊在上面，像看地圖），走路時固定這個方向
@@ -1329,8 +1329,9 @@
   var camTarget = new THREE.Vector3(), camPos = new THREE.Vector3();
   function cardOpen() { return $("card").classList.contains("show"); }
   function desiredCam() {
-    var tgt, d = dist;
+    var tgt, d = dist, py = pitch, hgt = Math.sin(pitch) * dist; // hgt：鏡頭離地的高度（走路時約 3 公尺），停在站上時往後退但高度不變
     if (camMode === "overview") {
+      py = 1.0; hgt = 0;
       // 全圖：畫面越窄（iPad 4:3、直式）鏡頭拉越遠，整張地圖才放得下，北邊的站牌不會跑到徽章底下
       tgt = new THREE.Vector3(-2, 0, -7); d = 86 * Math.max(1, Math.min(1.7, 1.75 / camera.aspect));
     }
@@ -1339,15 +1340,16 @@
       var s = ST[peek >= 0 ? peek : state.at];
       tgt = peek >= 0 ? new THREE.Vector3(s.pos[0], 2, s.pos[1])
         : new THREE.Vector3((s.pos[0] + kid.position.x) / 2, 2, (s.pos[1] + kid.position.z) / 2);
-      d = Math.min(dist, 24);
+      d = dist * 1.8;
     } else if (!walking && !ST[state.at].noBuilding) {
       // 停在站上：對準小隊和建築的中間，建築上方的站牌才不會跑到畫面最上面被徽章擋住
       var s2 = ST[state.at];
       tgt = new THREE.Vector3((s2.pos[0] + kid.position.x) / 2, 2, (s2.pos[1] + kid.position.z) / 2);
+      d = dist * 1.8;
     } else tgt = kid.position.clone();
     return {
       tgt: tgt,
-      pos: new THREE.Vector3(tgt.x + Math.sin(yawView) * Math.cos(pitch) * d, Math.sin(pitch) * d, tgt.z + Math.cos(yawView) * Math.cos(pitch) * d)
+      pos: new THREE.Vector3(tgt.x + Math.sin(yawView) * Math.cos(py) * d, hgt || Math.sin(py) * d, tgt.z + Math.cos(yawView) * Math.cos(py) * d)
     };
   }
   var pointers = {}, dragMoved = 0, pinchStart = 0, distStart = 0;
@@ -1371,7 +1373,7 @@
     if (ids.length === 2) {
       var p1 = pointers[ids[0]], p2 = pointers[ids[1]];
       var now = Math.hypot(p1.x - p2.x, p1.y - p2.y);
-      if (pinchStart > 0) { dist = Math.max(12, Math.min(55, distStart * pinchStart / now)); camMode = "follow"; }
+      if (pinchStart > 0) { dist = Math.max(7, Math.min(55, distStart * pinchStart / now)); camMode = "follow"; }
       dragMoved += 20;
       return;
     }
@@ -1379,7 +1381,7 @@
     yaw -= dx * 0.008;
     yawView -= dx * 0.008; // 手拖的時候馬上跟著轉
     camWalk.from -= dx * 0.008; camWalk.to -= dx * 0.008; // 走路中拖動：整段的轉向一起偏過去，放手後不會彈回
-    pitch = Math.max(0.45, Math.min(1.35, pitch + dy * 0.005));
+    pitch = Math.max(0.12, Math.min(1.35, pitch + dy * 0.005));
   });
   canvas.addEventListener("pointerup", function (e) {
     var wasTap = pointers[e.pointerId] && Object.keys(pointers).length === 1 && dragMoved < 8;
@@ -1390,7 +1392,7 @@
   canvas.addEventListener("wheel", function (e) {
     e.preventDefault();
     camMode = "follow";
-    dist = Math.max(12, Math.min(55, dist * (e.deltaY > 0 ? 1.1 : 0.9)));
+    dist = Math.max(7, Math.min(55, dist * (e.deltaY > 0 ? 1.1 : 0.9)));
   }, { passive: false });
 
   var ray = new THREE.Raycaster();
@@ -2112,7 +2114,7 @@
   // 每一幀：照時間表推進（開場 → 走路 → 到站看照片 → … → 結尾）
   function filmTick(dt) {
     var f = film;
-    f.t += dt; f.T += dt;
+    f.t += dt; f.T += dt; f.dt = dt;
     if (f.phase === "intro" && f.t > FILM.intro) { f.phase = "arrive"; f.t = 0; }
     else if (f.phase === "arrive") {
       var n = f.imgs[f.k].length, stay = FILM.arrive + (n ? n * FILM.photo : FILM.empty);
@@ -2136,14 +2138,20 @@
   }
   // 影片裡的鏡頭：開場、結尾看全圖；走路時在小隊斜後上方（方向固定）；到站時拉近、看建築正面
   function filmCam() {
-    var tgt, d, py = 1.0, yw = BASE_YAW;
+    var tgt, d, py = 0.3, yw = BASE_YAW;
+    // 開場、結尾看全圖（高處）；走路和到站都貼近小隊，約 3～4 公尺高，和小隊差不多平視或稍高
     if (film.phase === "intro" || film.phase === "outro" || film.phase === "end") { tgt = new THREE.Vector3(-2, 0, -6); d = 108; py = 1.05; }
-    else if (film.phase === "walk") { tgt = kid.position.clone(); d = 40; }
+    else if (film.phase === "walk") { tgt = kid.position.clone(); d = 11; py = 0.3; }
     else {
       var s = ST[film.k];
       tgt = new THREE.Vector3((s.pos[0] + kid.position.x) / 2, 2, (s.pos[1] + kid.position.z) / 2);
-      d = 30; yw = frontYaw(film.k);
+      d = 16; py = 0.25; yw = frontYaw(film.k);
     }
+    // 方向用限速慢慢轉（不是直接搬鏡頭位置），不然轉 180 度時鏡頭會直接穿過小隊，看起來像瞬轉
+    if (film.yawV == null) film.yawV = yw;
+    var dy = angTo(film.yawV, yw) - film.yawV, cap = (film.phase === "intro" || film.phase === "outro" ? 1.2 : 0.7) * (film.dt || 0.033);
+    film.yawV += Math.max(-cap, Math.min(cap, dy));
+    yw = film.yawV;
     return { tgt: tgt, pos: new THREE.Vector3(tgt.x + Math.sin(yw) * Math.cos(py) * d, Math.sin(py) * d, tgt.z + Math.cos(yw) * Math.cos(py) * d) };
   }
   function ease(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
