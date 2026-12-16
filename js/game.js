@@ -1833,6 +1833,13 @@
     onResize();
     return cv;
   }
+  // 踏查日期：老師在分享視窗選（沒選就用今天），分享圖、影片開場、檔名都用這個
+  var walkDay = "";
+  function walkDate() {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(walkDay), d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date();
+    return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
+  }
+  function walkDateText() { var w = walkDate(); return w.y + "年" + w.m + "月" + w.d + "日"; }
   function makePoster() {
     var W = 1080, P = 48, INK = "#3b2f2a", F = "'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
     var list = ST.filter(function (s) { return s.learn; });
@@ -1856,8 +1863,7 @@
       c.fillStyle = INK; c.textBaseline = "alphabetic"; c.textAlign = "left";
       c.font = "bold 64px " + F; c.fillText(TOUR.title, P, 110);
       c.font = "34px " + F; c.fillStyle = "#7a6656";
-      var d = new Date();
-      c.fillText((TOUR.subtitle || "") + "　" + (d.getMonth() + 1) + "月" + d.getDate() + "日", P, 165);
+      c.fillText((TOUR.subtitle || "") + "　" + walkDateText(), P, 165);
       c.font = "30px " + F;
       c.fillText("我們走過的路，變成了一張地圖！", P, 215);
       var y = 250;
@@ -1894,6 +1900,13 @@
       (have ? "目前有 " + have + " 站放了照片。" : "<b>還沒有放照片</b>：在每一站的卡片上點「放照片」。")));
     var lb = el("label", "check", '<input type="checkbox" id="shareOk"> 我確認照片只拍到背影，沒有拍到臉、名牌、書包或水壺上的名字');
     box.appendChild(lb);
+    // 踏查日期：寫在分享圖和影片開場（沒選就用今天）
+    var dayRow = el("label", "dayPick", '<span class="lb">踏查日期</span> <input type="date" id="walkDay">');
+    box.appendChild(dayRow);
+    var dayIn = dayRow.querySelector("input");
+    if (!walkDay) { var t = new Date(); walkDay = t.getFullYear() + "-" + ("0" + (t.getMonth() + 1)).slice(-2) + "-" + ("0" + t.getDate()).slice(-2); }
+    dayIn.value = walkDay;
+    dayIn.onchange = function () { walkDay = dayIn.value; }; // 清空就用今天
     // 背景音樂：內建合成音樂（沒有版權問題）／老師自己選的音樂檔（版權由老師確認）／不要音樂
     var mus = el("div", "musicPick");
     mus.innerHTML = '<div class="lb">影片背景音樂</div>' +
@@ -1978,7 +1991,7 @@
   }
   // 分享到 LINE（手機、iPad 的分享選單），不能分享就下載
   function giveFile(blob, ext, what) {
-    var d = new Date(), fname = "community-walk-" + (d.getMonth() + 1) + "-" + d.getDate() + "." + ext;
+    var d = walkDate(), fname = "community-walk-" + d.y + "-" + d.m + "-" + d.d + "." + ext;
     function download(blob) {
       try {
         var a = document.createElement("a");
@@ -2396,10 +2409,9 @@
       c.lineWidth = 6; c.strokeStyle = INK; c.stroke();
       c.textAlign = "center"; c.fillStyle = INK;
       if (f.phase === "intro") {
-        var dd = new Date();
         c.font = "bold 76px " + FONT; c.fillText(TOUR.title, W / 2, by + 105);
         c.font = "38px " + FONT; c.fillStyle = "#7a6656";
-        c.fillText((TOUR.subtitle || "") + "　" + (dd.getMonth() + 1) + "月" + dd.getDate() + "日", W / 2, by + 185);
+        c.fillText((TOUR.subtitle || "") + "　" + walkDateText(), W / 2, by + 185);
         c.fillStyle = "#e8704a"; c.font = "bold 40px " + FONT; c.fillText("出發！", W / 2, by + 245);
       } else {
         c.font = "bold 64px " + FONT; c.fillText("我們走過 " + ST.length + " 個地方！", W / 2, by + 85);
