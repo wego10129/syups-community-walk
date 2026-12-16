@@ -935,10 +935,10 @@
       ball(0.45, 0x9a9a92, 1.9, 0.2, 0.8, g);
       ball(0.35, 0xa8a69c, -1.9, 0.15, 1.0, g);
     },
-    // 天和公園（天母東路 69 巷旁）：照實景照片（2026-11 使用者提供）。
-    // 認得出來的特徵：木屑鋪的遊戲場、深色木頭的遊戲塔（斜斜的屋頂、紅色牆板、爬梯）、
-    // 從塔上溜下來的不鏽鋼滑梯（上段是管子）、灰色拱架吊著的紅色攀爬網、
-    // 石頭柱子的長涼亭和木頭長椅、矮樹叢、大樹
+    // 東和公園（湯姆森林冒險遊戲場；原本放在天和公園的遊樂場，2026-12-16 搬到東和）：
+    // 認得出來的特徵：木屑鋪的遊戲場、深色木頭的高架平台（八角形涼亭屋頂、紅色牆板、爬梯）、
+    // 從平台上溜下來的不鏽鋼螺旋管溜滑梯（黃色接頭）、灰色拱架吊著的紅色攀爬網、藍色鞦韆、木樁跳樁、
+    // 紅褐色欄杆的小木橋、石頭柱子的長涼亭和木頭長椅、大樹
     park: function (g) {
       var WOOD = 0x6b4a32, STEEL = 0xc9ced3;
       // 木屑地面和水泥路緣
@@ -953,8 +953,8 @@
       box(1.2, 0.75, 0.08, 0x7a5638, TX, 1.3, TZ - 0.58, g);
       box(0.08, 0.75, 1.2, 0x7a5638, TX - 0.58, 1.3, TZ, g);
       for (var sl = -0.45; sl <= 0.45; sl += 0.18) box(0.06, 0.7, 0.04, 0x7a5638, TX + sl, 1.3, TZ + 0.58, g); // 前面的欄杆
-      var troof = box(1.6, 0.08, 1.5, 0x55595d, TX, 2.75, TZ, g);
-      troof.rotation.x = 0.35;
+      var troof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.75, 8), mat(0x55595d)); // 八角涼亭的屋頂
+      troof.position.set(TX, 3.1, TZ); g.add(troof);
       box(0.9, 0.55, 0.06, 0xd8392b, TX - 0.2, 1.95, TZ - 0.62, g); // 紅色牆板
       for (var st = 0; st < 4; st++) box(0.7, 0.06, 0.25, WOOD, TX - 0.1, 0.25 + st * 0.28, TZ + 0.75 + (3 - st) * 0.2, g); // 爬梯
       // 不鏽鋼滑梯：從塔上往右前方溜下來，上段是管子
@@ -1005,9 +1005,55 @@
       });
       // 矮樹叢和大樹
       box(2.0, 0.55, 0.6, 0x4f9a55, -2.4, 0, 2.1, g);
-      box(1.4, 0.5, 0.6, 0x5aa35f, 3.9, 0, -1.4, g);
       banyan(-3.9, -2.6, 1.0, g);
       banyan(4.4, 1.6, 0.9, g);
+      // 滑梯管子上的黃色接頭
+      [0.35, 0.8].forEach(function (t) {
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.05, 6, 14), mat(0xf2c230));
+        ring.position.set(S[0] + (M[0] - S[0]) * t, S[1] + (M[1] - S[1]) * t, S[2] + (M[2] - S[2]) * t);
+        ring.rotation.y = Math.atan2(M[0] - S[0], M[2] - S[2]);
+        g.add(ring);
+      });
+      // 藍色鞦韆（兩個座位）
+      var SW = new THREE.Group(); SW.position.set(4.3, 0, -0.9); SW.rotation.y = Math.PI / 2; g.add(SW);
+      [-0.9, 0.9].forEach(function (x) { box(0.1, 1.9, 0.1, 0x7a8087, x, 0, 0, SW); });
+      box(2.0, 0.1, 0.1, 0x7a8087, 0, 1.85, 0, SW);
+      [-0.4, 0.4].forEach(function (x) { box(0.03, 1.4, 0.03, 0x555a60, x, 0.45, 0, SW); box(0.4, 0.06, 0.22, 0x3a86c8, x, 0.4, 0, SW); });
+      // 木樁跳樁
+      [[-1.2, 1.7, 0.3], [-0.75, 2.1, 0.45], [-0.2, 2.4, 0.35], [0.4, 2.7, 0.5]].forEach(function (c) { cyl(0.2, 0.22, c[2], 0x8a6142, c[0], 0, c[1], g, 8); });
+      // 紅褐色欄杆的小木橋
+      box(1.8, 0.1, 0.8, 0x8a6142, -3.4, 0.25, 2.7, g);
+      [-0.4, 0.4].forEach(function (z) { box(1.8, 0.3, 0.05, 0xa0452f, -3.4, 0.35, 2.7 + z, g); });
+    },
+    // 天和公園：池塘、紅色涼亭、古蹟「番井沸泉」（石砌的泉井和石碑）、大樹、樹上的臺灣藍鵲
+    pond: function (g) {
+      // 池塘：石頭圍邊、藍色水面
+      var rim = cyl(3.1, 3.1, 0.14, 0xb9b3a8, 0, 0, 0.2, g, 32); rim.scale.z = 0.78;
+      var water = cyl(2.85, 2.85, 0.12, 0x6fb7dc, 0, 0.04, 0.2, g, 32); water.scale.z = 0.78;
+      ball(0.25, 0x9a9a92, 1.6, 0.1, 1.3, g); ball(0.18, 0xa8a69c, -1.8, 0.1, 0.9, g);
+      // 紅色涼亭：四根紅柱、深色瓦的四坡屋頂、石頭地台
+      var PX = -0.6, PZ = -3.0;
+      box(3.0, 0.2, 3.0, 0xcfc8bc, PX, 0, PZ, g);
+      [-1.2, 1.2].forEach(function (x) { [-1.2, 1.2].forEach(function (z) { box(0.22, 2.0, 0.22, 0xc23a2e, PX + x, 0.2, PZ + z, g); }); });
+      box(3.0, 0.14, 3.0, 0xa83226, PX, 2.1, PZ, g);
+      hipRoof(3.8, 3.8, 1.0, 0x4a4f55, 2.25, g, PX, PZ);
+      cyl(0.04, 0.04, 0.5, 0xe8b83a, PX, 3.25, PZ, g, 6);
+      box(1.4, 0.08, 0.4, 0x5a3e2a, PX, 0.5, PZ - 0.9, g); // 涼亭裡的長椅
+      // 古蹟「番井沸泉」：石砌的圓形泉井、旁邊的石碑
+      var wx = 3.0, wz = -1.6;
+      cyl(0.75, 0.85, 0.55, 0x9b9690, wx, 0, wz, g, 14);
+      cyl(0.55, 0.55, 0.06, 0x6fb7dc, wx, 0.52, wz, g, 14);
+      for (var k = 0; k < 5; k++) box(0.34, 0.06, 0.2, 0x7d7873, wx + Math.cos(k * 1.26) * 0.8, 0.28, wz + Math.sin(k * 1.26) * 0.8, g).rotation.y = -k * 1.26;
+      box(0.9, 1.1, 0.14, 0x7d7873, wx - 1.5, 0, wz - 0.2, g); // 石碑
+      box(0.6, 0.5, 0.03, 0xe9e4da, wx - 1.5, 0.35, wz - 0.1, g); // 碑上的說明牌
+      // 大樹，樹上停著一隻臺灣藍鵲（藍身體、黑頭、白肚子、長長的尾巴）
+      banyan(-3.8, 1.2, 1.15, g);
+      var tree2 = banyan(4.0, 2.6, 1.0, g);
+      var bird = new THREE.Group(); bird.position.set(-3.1, 3.15, 1.2); g.add(bird);
+      ball(0.2, 0x2f6fd0, 0, 0, 0, bird); ball(0.13, 0x1b1b1f, 0.17, 0.1, 0, bird); ball(0.1, 0xf4f1ea, 0.04, -0.12, 0, bird);
+      box(0.7, 0.04, 0.12, 0x3a86e8, -0.55, 0.0, 0, bird).position.y = -0.02;
+      box(0.1, 0.04, 0.04, 0xd8392b, 0.32, 0.08, 0, bird);
+      box(1.8, 0.5, 0.6, 0x4f9a55, -2.6, 0, 3.4, g);
     }
   };
 
@@ -1192,11 +1238,11 @@
   }
 
   /* ---------- 公園的樹、外圍的房子（刻意放少、顏色放淡） ---------- */
-  var parkIdx = ST.findIndex(function (s) { return s.kind === "park"; });
-  for (i = 0; PARK && parkIdx >= 0 && i < 24; i++) {
+  var parkIdx = ST.filter(function (s) { return s.kind === "park" || s.kind === "pond"; }); // 公園裡的站（東和、天和）旁邊不種樹
+  for (i = 0; PARK && parkIdx.length && i < 24; i++) {
     var tx = PARK.x - PARK.w / 2 + 0.8 + rnd() * (PARK.w - 1.6);
     var tz = PARK.z - PARK.d / 2 + 0.8 + rnd() * (PARK.d - 1.6);
-    if (Math.hypot(tx - ST[parkIdx].pos[0], tz - ST[parkIdx].pos[1]) < 5.5) continue;
+    if (parkIdx.some(function (ps) { return Math.hypot(tx - ps.pos[0], tz - ps.pos[1]) < 5.5; })) continue;
     if (distToRoute(tx, tz) < 2.2 || distToRiver(tx, tz) < 1.6) continue;
     tree(tx, tz, 0.8 + rnd() * 0.4);
   }
@@ -2011,9 +2057,9 @@
   /* ---------- 家長分享影片（像 Relive 那樣的 3D 飛行影片） ----------
    * 直接錄這張 3D 地圖：先看全圖和標題 → 小隊一站一站走，路線一段一段畫出來 → 到站時照片彈出來 →
    * 最後回到全圖「我們走過 N 個地方」。在老師的電腦上做好，下載或傳到 LINE，照片不會上傳到網路。
-   * 時間長短：FILM_SPEED（走路速度，站上寫 filmSlow 可再放慢）、FILM.intro／hold／photo／empty／outro（秒）。 */
+   * 時間長短：FILM_SPEED（走路速度，站上寫 filmSlow 可再放慢）、FILM.intro／hold／photo／empty／recall／outro（秒）。 */
   var FILM_W = 1080, FILM_H = 1080, FILM_SPEED = 16;
-  var FILM = { intro: 3.5, hold: 3.5, photo: 2.4, empty: 0.5, outro: 7 }; // hold：小隊停好後，鏡頭固定看小隊和建築幾秒才出現照片
+  var FILM = { intro: 3.5, hold: 1.5, photo: 2.4, empty: 1.5, recall: 5.5, outro: 7 }; // hold：小隊停好後幾秒才出現照片；recall：回到學校後鏡頭飛到學校和三玉宮中間，各地點上方出現名稱泡泡
   var FONT = "'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
   var film = { on: false };
   // 路線的彩帶：沿著路線鋪一條橘色的帶子，影片裡一段一段畫出來
@@ -2037,7 +2083,7 @@
   function showRibbon(s) { ribbon.geometry.setDrawRange(0, Math.max(0, Math.floor(s / ribbon.userData.step)) * 6); }
 
   function filmLength() {
-    var t = FILM.intro + FILM.outro;
+    var t = FILM.intro + FILM.recall + FILM.outro;
     ST.forEach(function (stn, k) {
       if (k > 0) t += (cum[stn.at] - cum[ST[k - 1].at]) / (FILM_SPEED * (stn.filmSlow || 1)) + 0.25;
       var n = (photos[stn.id] || []).length;
@@ -2270,13 +2316,15 @@
     else if (f.phase === "arrive") {
       var n = f.imgs[f.k].length, stay = FILM.hold + (n ? n * FILM.photo : FILM.empty);
       if (f.t > stay) {
-        if (f.k + 1 >= ST.length) { f.phase = "outro"; f.t = 0; }
+        if (f.k + 1 >= ST.length) { f.phase = "recall"; f.t = 0; }
         else {
           f.k++; f.phase = "walk"; f.t = 0; f.speed = ST[f.k].filmSlow || 1;
           walkTarget = cum[ST[f.k].at]; walking = true;
           arriveCb = function () { if (film.on) { film.phase = "arrive"; film.t = 0; } };
         }
       }
+    } else if (f.phase === "recall" && f.t > FILM.recall) {
+      f.phase = "outro"; f.t = 0;
     } else if (f.phase === "outro" && f.t > FILM.outro) {
       f.phase = "end";
       try { f.rec.stop(); } catch (e) {}
@@ -2355,11 +2403,22 @@
     }
     return d0 * 1.25;
   }
+  // 回顧路線的鏡頭：兩個「在馬路南側」的建築（學校、三玉宮）的中間；距離照兩棟的間距算，才放得進畫面
+  function recallView() {
+    var sc = ST.filter(function (z) { return z.kind === "school" && !z.noBuilding; })[0], tp = ST.filter(function (z) { return z.kind === "temple"; })[0];
+    var a = new THREE.Vector3(sc.pos[0], 0, sc.pos[1]), b = tp ? new THREE.Vector3(tp.pos[0], 0, tp.pos[1]) : a.clone();
+    var mid = a.clone().add(b).multiplyScalar(0.5), gap = a.distanceTo(b);
+    return { tgt: new THREE.Vector3(mid.x, 0, mid.z - 4), d: Math.max(50, gap * 1.95), py: 1.2 };
+  }
   function filmCam() {
     var f = film, tgt, d, py, yw = BASE_YAW, dt = f.dt || 0.033, lift = 0;
-    if (f.phase === "intro" || f.phase === "outro" || f.phase === "end") {
-      // 開場、結尾：看全圖（高處）
-      tgt = new THREE.Vector3(-2, 0, -6); d = 108; py = 1.05;
+    if (f.phase === "recall") {
+      // 回顧路線：從學校慢慢移到「學校和三玉宮中間」，由上往下俯拍（兩棟都入鏡，名稱泡泡不被遮）
+      var rc = f.recall || (f.recall = recallView());
+      tgt = rc.tgt; d = rc.d; py = rc.py; f.pyV = py; yw = f.plan[ST.length - 1].yaw;
+    } else if (f.phase === "intro" || f.phase === "outro" || f.phase === "end") {
+      // 開場、結尾：看全圖（高處）；結尾飛到路線三角形的正中間俯拍
+      tgt = f.phase === "intro" ? new THREE.Vector3(-2, 0, -6) : new THREE.Vector3(-2, 0, 2); d = f.phase === "intro" ? 108 : 100; py = f.phase === "intro" ? 1.05 : 1.3;
       f.pyV = py;
       // 開場後半在高處先轉到第一站的方向，再俯衝下去，才不會從校舍側面切進去
       if (f.phase === "intro" && f.t > 1) yw = f.plan[0].yaw;
@@ -2393,8 +2452,8 @@
     if (f.tyaw == null || Math.abs(angTo(f.tyaw, yw) - f.tyaw) > 1e-4) {
       f.tyaw = yw; f.rotFrom = f.yawV; f.rotTot = Math.abs(angTo(f.yawV, yw) - f.yawV);
     }
-    var dy = angTo(f.yawV, yw) - f.yawV, big = f.phase === "intro" || f.phase === "outro" || f.phase === "end";
-    var cap = (f.phase === "outro" || f.phase === "end" ? 0.6 : big ? 1.2 : FILM_TURN) * dt;
+    var dy = angTo(f.yawV, yw) - f.yawV, big = f.phase === "intro" || f.phase === "outro" || f.phase === "end" || f.phase === "recall";
+    var cap = (f.phase === "outro" || f.phase === "end" || f.phase === "recall" ? 0.6 : big ? 1.2 : FILM_TURN) * dt;
     f.yawV += Math.max(-cap, Math.min(cap, dy * (1 - Math.pow(0.02, dt))));
     // 轉得多的時候先拉高，從小隊頭頂繞過去（轉到一半最高）
     if (!big && f.rotTot > 0.05) {
@@ -2441,7 +2500,7 @@
         c.fillStyle = "#e8704a"; c.font = "bold 40px " + FONT; c.fillText("出發！", W / 2, by + 245);
       } else {
         c.font = "bold 64px " + FONT; c.fillText("我們走過 " + ST.length + " 個地方！", W / 2, by + 85);
-        var per = Math.min(ST.length, 5), sz = 110, gap = 30, rows = Math.ceil(ST.length / per);
+        var per = Math.min(ST.length, 6), sz = 104, gap = 24, rows = Math.ceil(ST.length / per);
         ST.forEach(function (stn, k) {
           var r = Math.floor(k / per), inRow = Math.min(per, ST.length - r * per), col = k - r * per;
           var x0 = W / 2 - (inRow * sz + (inRow - 1) * gap) / 2 + col * (sz + gap), y0 = by + 140 + r * (sz + 20);
@@ -2460,6 +2519,7 @@
       c.restore();
       return;
     }
+    if (f.phase === "recall") return; // 只有左上角標題，名稱泡泡是 3D 畫面裡的站牌
     var stn = ST[f.k];
     if (f.phase === "walk") {
       // 下方：要去哪裡
@@ -2634,15 +2694,17 @@
     });
     var n = nextIndex();
     // 全圖時站牌放大（畫面越窄鏡頭拉越遠，站牌也跟著放大），名字才看得清楚
-    var sc = camMode === "overview" ? 1.6 * Math.max(1, Math.min(1.7, 1.75 / camera.aspect)) : 0.9;
+    var recalling = film.on && film.phase === "recall" && film.t > 1.2 && film.t < 4.2; // 名稱泡泡顯示約 3 秒
+    var sc = recalling ? 1.7 : camMode === "overview" ? 1.6 * Math.max(1, Math.min(1.7, 1.75 / camera.aspect)) : 0.9;
     signs.forEach(function (sg, k) {
       var bounce = (k === n && !walking) ? Math.abs(Math.sin(time * 3)) * 0.6 : 0;
       sg.sprite.position.y = sg.sprite.userData.baseY + bounce;
       sg.sprite.scale.set(6.6 * sc * sg.ctx.canvas.width / 640, 2.27 * sc, 1);
-      var show = !film.on && (camMode === "overview" || (k === state.at && !walking && !cardOpen()));
+      var show = film.on ? recalling : (camMode === "overview" || (k === state.at && !walking && !cardOpen()));
       sg.sprite.visible = show;
-      if (show) fadeUnderTop(sg.sprite);
-      if (sg.photo) { sg.photo.visible = show; if (show) fadeUnderTop(sg.photo); }
+      if (show && !film.on) fadeUnderTop(sg.sprite);
+      if (film.on && show) sg.sprite.material.opacity = 1;
+      if (sg.photo) { sg.photo.visible = show && !film.on; if (show && !film.on) fadeUnderTop(sg.photo); }
     });
     ring.scale.setScalar(1 + Math.sin(time * 3) * 0.08);
     centerPick.forEach(function (cs) { cs.scale.set(6 * 1.6, 2.8 * 1.6, 1); cs.visible = camMode === "overview" && !film.on; });
@@ -2663,7 +2725,7 @@
     if (Math.abs(offNow - offWant) > 0.002) { offNow += (offWant - offNow) * (1 - Math.pow(0.03, dt)); applyOffset(); }
     else if (offNow !== offWant) { offNow = offWant; applyOffset(); }
     var c = film.on ? filmCam() : desiredCam();
-    var outro = film.on && (film.phase === "outro" || film.phase === "end");
+    var outro = film.on && (film.phase === "outro" || film.phase === "end" || film.phase === "recall");
     var lerp = first ? 1 : 1 - Math.pow(film.on ? (outro ? 0.3 : 0.0005) : 0.05, dt); // 結尾拉高要慢
     first = false;
     camTarget.lerp(c.tgt, lerp);
