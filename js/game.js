@@ -1333,7 +1333,7 @@
     if (camMode === "overview") {
       py = 1.0; hgt = 0;
       // 全圖：畫面越窄（iPad 4:3、直式）鏡頭拉越遠，整張地圖才放得下，北邊的站牌不會跑到徽章底下
-      tgt = new THREE.Vector3(-2, 0, -7); d = 86 * Math.max(1, Math.min(1.7, 1.75 / camera.aspect));
+      tgt = new THREE.Vector3(-1, 0, -1); d = 98 * Math.max(1, Math.min(1.7, 1.75 / camera.aspect));
     }
     else if (cardOpen() && !walking) {
       // 打開卡片時，鏡頭拉近到這一站的建築（照片在右邊，3D 在左邊，方便對照）
@@ -2153,7 +2153,7 @@
       var cv = document.createElement("canvas");
       cv.width = FILM_W; cv.height = FILM_H;
       film = {
-        on: true, cv: cv, c: cv.getContext("2d"), imgs: imgs, k: 0, phase: "intro", t: 0, T: 0, len: filmLength(),
+        on: true, cv: cv, c: cv.getContext("2d"), imgs: imgs, plan: filmPlan(), boxes: filmBoxes(), k: 0, phase: "intro", t: 0, T: 0, len: filmLength(),
         keep: { s: walkS, yaw: yaw, yawView: yawView, camMode: camMode }, chunks: [], mime: mime, cancelled: false, wc: wcCfg
       };
       filmBox("making");
@@ -2274,23 +2274,102 @@
     var bar = $("filmBar");
     if (bar) bar.style.width = Math.min(100, f.T / f.len * 100) + "%";
   }
-  // 影片裡的鏡頭：開場、結尾看全圖；走路時在小隊斜後上方（方向固定）；到站時拉近、看建築正面
+  /* 影片鏡頭（空拍機）。原則：要看得到「建築正面」和「小隊」。
+   * 到站：鏡頭在小隊背後（和建築相反的那一側），從高處往下看：小隊在前面、建築正面在後面。
+   *       建築在馬路右邊，鏡頭就在小隊左邊。
+   * 走路：和上一站在同一側（角度差小於 FILM_SAME）就不轉，空拍機水平移動；
+   *       換邊時走到一半才慢慢繞到下一站的位置，繞得多就先拉高、從小隊頭頂繞過去；
+   *       站上寫了 filmChase 的（data/tour.js），走路時先跟在小隊後面，快到站才轉過去。
+   * 鏡頭被別的建築擋住時自動升高（filmPitch，用 filmBoxes 檢查）。 */
+  var FILM_SAME = 0.5;  // 兩站的視角差小於這個弧度（約 29 度）就視為同一側，鏡頭不轉
+  var FILM_TURN = 1.0;  // 鏡頭每秒最多轉幾弧度
+  function filmPlan() {
+    var prev = null;
+    return ST.map(function (stn, k) {
+      var fb = k;
+      // 學校（含「回到學校」）看的是校舍本身
+      if (stn.kind === "school" && (stn.noBuilding || !buildings[k])) fb = ST.findIndex(function (z, j) { return z.kind === "school" && !z.noBuilding && buildings[j]; });
+      var A = pts[stn.at], B = fb >= 0 && buildings[fb] ? buildings[fb].position : new THREE.Vector3(stn.pos[0], 0, stn.pos[1]);
+      var yw = Math.atan2(A.x - B.x, A.z - B.z);
+      if (prev != null) yw = Math.abs(angTo(prev, yw) - prev) < FILM_SAME ? prev : angTo(prev, yw);
+      prev = yw;
+      return { yaw: yw, A: A, B: B, fb: fb };
+    });
+  }
+  function filmBoxes() {
+    return buildings.map(function (g) { g.updateMatrixWorld(true); return new THREE.Box3().setFromObject(g); });
+  }
+  var filmRay = new THREE.Ray(), filmHit = new THREE.Vector3();
+  function blockedBy(boxes, skip, from, to) {
+    var len = from.distanceTo(to);
+    filmRay.origin.copy(from); filmRay.direction.copy(to).sub(from).normalize();
+    for (var j = 0; j < boxes.length; j++) {
+      if (j === skip || boxes[j].containsPoint(from)) continue; // 起點已經在框裡的（例如公園的大框）不算擋住
+      var h = filmRay.intersectBox(boxes[j], filmHit);
+      if (h && h.distanceTo(from) < len) return true;
+    }
+    return false;
+  }
+  function camAt(tgt, yw, py, d) {
+    return new THREE.Vector3(tgt.x + Math.sin(yw) * Math.cos(py) * d, tgt.y + Math.sin(py) * d, tgt.z + Math.cos(yw) * Math.cos(py) * d);
+  }
+  // 從想要的仰角開始往上試，直到鏡頭到小隊、鏡頭到建築中間沒有別的建築擋住
+  function filmPitch(tgt, yw, py, d, pl) {
+    var sq = new THREE.Vector3(kid.position.x, 1.5, kid.position.z), bd = new THREE.Vector3(pl.B.x, 2.5, pl.B.z);
+    for (; py < 1.3; py += 0.08) {
+      var cp = camAt(tgt, yw, py, d);
+      // 鏡頭到小隊：連這一站的建築也要算（不能鑽進自己要看的建築）；鏡頭到建築：不算這一站自己
+      if (!blockedBy(film.boxes, -1, sq, cp) && !blockedBy(film.boxes, pl.fb, cp, bd)) return py;
+    }
+    return 1.3;
+  }
   function filmCam() {
-    var tgt, d, py = 0.3, yw = BASE_YAW;
-    // 開場、結尾看全圖（高處）；走路和到站都貼近小隊，約 3～4 公尺高，和小隊差不多平視或稍高
-    if (film.phase === "intro" || film.phase === "outro" || film.phase === "end") { tgt = new THREE.Vector3(-2, 0, -6); d = 108; py = 1.05; }
-    else if (film.phase === "walk") { tgt = kid.position.clone(); d = 11; py = 0.3; }
-    else {
-      var s = ST[film.k];
-      tgt = new THREE.Vector3((s.pos[0] + kid.position.x) / 2, 2, (s.pos[1] + kid.position.z) / 2);
-      d = 16; py = 0.25; yw = frontYaw(film.k);
+    var f = film, tgt, d, py, yw = BASE_YAW, dt = f.dt || 0.033, lift = 0;
+    if (f.phase === "intro" || f.phase === "outro" || f.phase === "end") {
+      // 開場、結尾：看全圖（高處）
+      tgt = new THREE.Vector3(-2, 0, -6); d = 108; py = 1.05;
+      f.pyV = py;
+      // 開場後半在高處先轉到第一站的方向，再俯衝下去，才不會從校舍側面切進去
+      if (f.phase === "intro" && f.t > 1) yw = f.plan[0].yaw;
+    } else {
+      var pl = f.plan[f.k], prev = f.k > 0 ? f.plan[f.k - 1] : null, st = ST[f.k];
+      var s0 = f.k > 0 ? cum[ST[f.k - 1].at] : 0, s1 = cum[st.at];
+      var p = f.phase === "walk" ? Math.max(0, Math.min(1, (walkS - s0) / ((s1 - s0) || 1))) : 1;
+      var w = ease((p - 0.35) / 0.65); // 目標點、距離從「跟著小隊」慢慢變成「小隊和建築中間」
+      var focus = new THREE.Vector3(pl.A.x + (pl.B.x - pl.A.x) * 0.25, 2, pl.A.z + (pl.B.z - pl.A.z) * 0.25);
+      tgt = new THREE.Vector3(kid.position.x, 1.3, kid.position.z).lerp(focus, w);
+      // 小隊離建築越遠，鏡頭拉越遠，兩個才同時放得進畫面
+      d = 13 + (4 + Math.max(0, pl.A.distanceTo(pl.B) - 8) * 0.7) * w; py = 0.45 + 0.07 * w;
+      if (f.phase === "walk" && prev) {
+        // 走路時的方向：先維持上一站的方向，走到一定程度才轉到這一站的方向
+        var seg = (s1 - s0) / FILM_SPEED, rot = Math.abs(angTo(prev.yaw, pl.yaw) - prev.yaw);
+        var p0 = Math.max(0, Math.min(0.7, 1 - rot / FILM_TURN / (seg || 1) * 0.8));
+        if (st.filmChase) {
+          // 空拍機先跟在小隊後面走，走到 60% 才轉過去
+          if (p < 0.6) { var dd = pointAt(walkS).d; yw = Math.atan2(-dd.x, -dd.z); } else yw = pl.yaw;
+        } else yw = p >= p0 ? pl.yaw : prev.yaw;
+      } else yw = pl.yaw;
     }
     // 方向用限速慢慢轉（不是直接搬鏡頭位置），不然轉 180 度時鏡頭會直接穿過小隊，看起來像瞬轉
-    if (film.yawV == null) film.yawV = yw;
-    var dy = angTo(film.yawV, yw) - film.yawV, cap = (film.phase === "intro" || film.phase === "outro" ? 1.2 : 0.7) * (film.dt || 0.033);
-    film.yawV += Math.max(-cap, Math.min(cap, dy));
-    yw = film.yawV;
-    return { tgt: tgt, pos: new THREE.Vector3(tgt.x + Math.sin(yw) * Math.cos(py) * d, Math.sin(py) * d, tgt.z + Math.cos(yw) * Math.cos(py) * d) };
+    if (f.yawV == null) f.yawV = yw;
+    if (f.tyaw == null || Math.abs(angTo(f.tyaw, yw) - f.tyaw) > 1e-4) {
+      f.tyaw = yw; f.rotFrom = f.yawV; f.rotTot = Math.abs(angTo(f.yawV, yw) - f.yawV);
+    }
+    var dy = angTo(f.yawV, yw) - f.yawV, big = f.phase === "intro" || f.phase === "outro" || f.phase === "end";
+    var cap = (big ? 1.2 : FILM_TURN) * dt;
+    f.yawV += Math.max(-cap, Math.min(cap, dy * (1 - Math.pow(0.02, dt))));
+    // 轉得多的時候先拉高，從小隊頭頂繞過去（轉到一半最高）
+    if (!big && f.rotTot > 0.05) {
+      var u = Math.max(0, Math.min(1, 1 - Math.abs(angTo(f.yawV, f.tyaw) - f.yawV) / f.rotTot));
+      lift = 0.75 * Math.min(1, f.rotTot / 1.5) * Math.sin(Math.PI * u);
+    }
+    if (!big) {
+      var want = filmPitch(tgt, f.yawV, py + lift, d, f.plan[f.k]); // 被擋住就再升高
+      if (f.pyV == null) f.pyV = want;
+      f.pyV += Math.max(-0.7 * dt, Math.min(2.5 * dt, want - f.pyV)); // 升得快、降得慢
+      py = f.pyV;
+    }
+    return { tgt: tgt, pos: camAt(tgt, f.yawV, py, d) };
   }
   function ease(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
   function pill(c, x, y, w, h, fill, line) {
@@ -2546,7 +2625,7 @@
     if (Math.abs(offNow - offWant) > 0.002) { offNow += (offWant - offNow) * (1 - Math.pow(0.03, dt)); applyOffset(); }
     else if (offNow !== offWant) { offNow = offWant; applyOffset(); }
     var c = film.on ? filmCam() : desiredCam();
-    var lerp = first ? 1 : 1 - Math.pow(film.on ? 0.15 : 0.05, dt);
+    var lerp = first ? 1 : 1 - Math.pow(film.on ? 0.0005 : 0.05, dt);
     first = false;
     camTarget.lerp(c.tgt, lerp);
     camPos.lerp(c.pos, lerp);
