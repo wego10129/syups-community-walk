@@ -12,7 +12,8 @@
  * roundabout：圓環（中心 x、z，草地半徑 r）；roads：路線沒走、但地圖上要畫的路。沒有就刪掉。
  * 建築會自動朝向 at 那個路線點（正面朝馬路）；到站時鏡頭會自動轉到建築正面。rot 只在要指定朝向時才寫；
  * scale 是建築大小（沒寫就是 1.15），空間不夠時調小。
- * filmChase：分享影片裡，走去這一站的路上，空拍機先跟在小隊後面，快到站才轉向建築（例如走回學校）。
+ * 分享影片鏡頭：filmChase 走去這一站時空拍機先跟在小隊後面；filmLead 先在小隊前面面對小隊；兩者都是快到站才轉向建築。
+ * filmSlow（0.75＝慢 25%）走去這一站時放慢，鏡頭才有時間轉；filmView 指定到站鏡位（yaw 方向、pitch 仰角、d 距離、focus 看向小隊到建築的幾成）。
  * 分享影片的鏡頭規則在 js/game.js 的 filmCam：到站時鏡頭在小隊背後（建築的另一側）；和上一站同側就不轉。
  * 注音由 js/zhuyin.js 自動加上；多音字在 tools/zhuyin-overrides.js 校正。
  */
@@ -93,7 +94,7 @@ window.TOUR = {
       lookFor: "出發前檢查：帽子戴好了嗎？水壺帶了嗎？",
       talk: "從學校出發，你覺得會先看到哪一個地方？",
       learn: "我們從學校出發，走一圈社區。" },
-    { id: "temple", name: "三玉宮", kind: "temple", at: 3, pos: [-21, 37], rot: 3.1416, // 和三玉國小同在馬路南側，正面朝北、對著馬路
+    { id: "temple", name: "三玉宮", kind: "temple", at: 2, pos: [-10, 37], rot: 3.1416, // 和三玉國小同在馬路南側，正面朝北、對著馬路；小隊在直路上就停下來（不要在轉角停）
       lookFor: "廟門口有沒有石獅子？屋頂上有什麼裝飾？",
       talk: "你有跟家人來過廟裡嗎？那時候大家在做什麼？",
       learn: "廟宇是大家祈福的地方，節慶時社區的人也會聚在這裡。進廟裡要輕聲細語。" },
@@ -109,16 +110,16 @@ window.TOUR = {
       lookFor: "派出所門口停了什麼交通工具？",
       talk: "在路上遇到困難，可以怎麼找警察幫忙？",
       learn: "警察保護社區的安全。要找警察幫忙，打一一〇。" },
-    { id: "fire", name: "消防局天母分隊", kind: "fire", at: 18, faceMax: 1.7, // 到站鏡頭可以多轉一點（派出所在南邊會擋住），改從西邊馬路看過去
+    { id: "fire", name: "消防局天母分隊", kind: "fire", at: 18, faceMax: 1.7, filmView: { yaw: -1.1, pitch: 0.25, d: 16, focus: 0.5 }, // filmView：分享影片的鏡位（舊版比較好看：低、近、小隊面對鏡頭） // 到站鏡頭可以多轉一點（派出所在南邊會擋住），改從西邊馬路看過去
       pos: [-0.8, -40.1],
       lookFor: "消防車停在哪裡？車子是什麼顏色？",
       talk: "消防員除了救火，還會做哪些事？",
       learn: "發生火災，或是有人需要救護車，要打一一九。" },
-    { id: "library", name: "圖書館天母分館", kind: "library", at: 25, pos: [-6.6, -14.8], scale: 0.95,
+    { id: "library", name: "圖書館天母分館", kind: "library", at: 25, filmSlow: 0.75, pos: [-6.6, -14.8], scale: 0.95,
       lookFor: "圖書館外面有沒有還書箱？",
       talk: "如果可以在圖書館借一本書，你想借什麼書？",
       learn: "圖書館可以借書、看書，要輕聲說話，愛惜書本。" },
-    { id: "park", name: "天和公園", kind: "park", at: 29, pos: [10.5, 4],
+    { id: "park", name: "天和公園", kind: "park", at: 29, filmSlow: 0.75, filmLead: true, pos: [10.5, 4],
       lookFor: "公園裡有哪些遊樂設施？",
       talk: "放假的時候，你會來公園做什麼？",
       learn: "公園讓社區的大人小孩都有地方運動、散步和休息。垃圾要帶走。" },
@@ -126,7 +127,7 @@ window.TOUR = {
       lookFor: "溪水是清清的，還是濁濁的？溪邊長了哪些植物？",
       talk: "三玉國小的「三玉」，是從哪兩個地名來的？",
       learn: "三角埔的「三」，加上玉潮坑溪的「玉」，就是三玉。溪邊很滑，要跟著隊伍走。" },
-    { id: "finish", name: "回到三玉國小", kind: "school", at: 34, pos: [19.5, 23.5], noBuilding: true, filmChase: true, // filmChase：分享影片裡，空拍機先跟在小隊後面走，快到站才轉向學校
+    { id: "finish", name: "回到三玉國小", kind: "school", at: 34, pos: [19.5, 23.5], noBuilding: true, filmChase: true,
       lookFor: "大家都回來了嗎？",
       talk: "今天走過的地方，你最喜歡哪一個？為什麼？",
       learn: "我們走完一圈，認識了社區裡的好鄰居。" }
