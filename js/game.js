@@ -6,7 +6,27 @@
 (function () {
   "use strict";
   var TOUR = window.TOUR;
-  var ST = TOUR.stations;
+  var ALL = TOUR.stations; // 地圖上畫出來的所有地點
+  // 出發設定：老師選的踏查日期與走過的地點順序（獨立存放，沒設定就用 data/tour.js 的預設）
+  var PLAN_KEY = "syups.community-walk.plan";
+  var plan = { date: "", ids: null };
+  try {
+    var sp0 = JSON.parse(localStorage.getItem(PLAN_KEY) || "null");
+    if (sp0) {
+      if (typeof sp0.date === "string") plan.date = sp0.date;
+      if (Array.isArray(sp0.ids)) plan.ids = sp0.ids;
+    }
+  } catch (e) {}
+  function planStops(ids) { // 把編號清單換成地點；不認得的、重複的丟掉
+    var seen = {}, out = [];
+    (ids || []).forEach(function (id) {
+      var s = ALL.filter(function (z) { return z.id === id; })[0];
+      if (s && !seen[id]) { seen[id] = 1; out.push(s); }
+    });
+    return out;
+  }
+  var ST = planStops(plan.ids); // ST = 這次實際停留的地點（依順序），所有走路、影片、分享圖都用它
+  if (ST.length < 2) { ST = ALL.slice(); plan.ids = null; }
   var KEY = "community-walk-v3";
   // 畫面風格數值（黏土玩具感）：亮度、三盞燈強度、材質霧面程度
   var LOOK = {
@@ -400,7 +420,7 @@
     }
     // 校名與大門
     c.fillStyle = "#f6f1e8"; c.font = "bold 64px " + FONT; c.textAlign = "center"; c.textBaseline = "middle";
-    c.fillText(ST[0].name.split("").join(" "), 512, 120);
+    c.fillText(ALL[0].name.split("").join(" "), 512, 120);
     c.fillStyle = "#c9c4bb"; c.fillRect(420, 380, 184, 132);
     c.fillStyle = "#4a3b33"; c.fillRect(440, 400, 144, 112);
     var t = new THREE.CanvasTexture(cv);
@@ -1068,10 +1088,11 @@
     c.arcTo(x, y, x + w, y, r);
     c.closePath();
   }
-  function drawSign(k) {
-    var sg = signs[k], c = sg.ctx, H = 220;
+  function drawSign(k) { paintSign(signs[k], ST[k].name, stationStatus(k)); }
+  function paintSign(sg, name, st) {
+    var c = sg.ctx, H = 220;
     // 名字長的站牌加寬（最寬 1200），字就不用縮小
-    var need = Math.round(60 * 1.3 + zyMeasure(c, ST[k].name, 60) + 90), Wn = Math.max(640, Math.min(1200, need));
+    var need = Math.round(60 * 1.3 + zyMeasure(c, name, 60) + 90), Wn = Math.max(640, Math.min(1200, need));
     if (c.canvas.width !== Wn) {
       c.canvas.width = Wn;
       sg.tex.dispose(); // 換尺寸要換新的貼圖
@@ -1079,7 +1100,6 @@
       sg.sprite.material.map = sg.tex; sg.sprite.material.needsUpdate = true;
     }
     var W = c.canvas.width;
-    var st = stationStatus(k);
     c.clearRect(0, 0, W, H);
     var bg = { locked: "#ece6dc", next: "#ffe58a", here: "#ffd2b8", done: "#cfeeda" }[st];
     var bd = { locked: "#b6ab9c", next: "#e8a33a", here: "#e8704a", done: "#3f9b5f" }[st];
@@ -1088,7 +1108,6 @@
     c.lineWidth = 10; c.strokeStyle = bd; c.stroke();
     c.beginPath(); c.moveTo(W / 2 - 22, 174); c.lineTo(W / 2, 210); c.lineTo(W / 2 + 22, 174); c.closePath();
     c.fillStyle = bd; c.fill();
-    var name = ST[k].name;
     var fs = 60;
     while (fs > 26 && fs * 1.3 + zyMeasure(c, name, fs) > W - 70) fs -= 3;
     var wName = zyMeasure(c, name, fs), wAll = fs * 1.3 + wName, x0 = (W - wAll) / 2;
@@ -1098,18 +1117,22 @@
     sg.tex.needsUpdate = true;
   }
 
-  var buildings = [];
+  var buildings = []; // 對應 ST（這次要停的站）
+  var allB = [];      // 對應 ALL（地圖上所有地點的建築）
+  var extraSigns = []; // 沒被選進這次踏查的地點：只在全圖看得到的灰色站牌
   var checkImg = svgImg(ART.check());
   checkImg.onload = function () { signs.forEach(function (_, k) { drawSign(k); }); };
-  ST.forEach(function (stn, k) {
+  // 所有地點都照原本順序蓋（場景裝飾用固定亂數，順序不能變），只有在 ST 裡的才能點、才會停
+  ALL.forEach(function (stn, j) {
+    var k = ST.indexOf(stn), chosen = k >= 0;
     var g = new THREE.Group();
     g.position.set(stn.pos[0], 0, stn.pos[1]);
     var near = pts[stn.at];
     g.rotation.y = stn.rot != null ? stn.rot : Math.atan2(near.x - stn.pos[0], near.z - stn.pos[1]);
     if (!stn.noBuilding && BUILD[stn.kind]) { BUILD[stn.kind](g); if (stn.kind !== "school") g.scale.setScalar(stn.scale || 1.15); }
     scene.add(g);
-    buildings[k] = g;
-    g.traverse(function (o) { if (o.isMesh) { o.userData.station = k; pickables.push(o); } });
+    allB[j] = g;
+    if (chosen) { buildings[k] = g; g.traverse(function (o) { if (o.isMesh) { o.userData.station = k; pickables.push(o); } }); }
 
     var cv = document.createElement("canvas");
     cv.width = 640; cv.height = 220;
@@ -1118,12 +1141,19 @@
     sp.renderOrder = 10;
     var high = stn.noBuilding ? 4.6 : stn.kind === "river" ? 4.6 : 9;
     sp.position.set(stn.pos[0], high, stn.pos[1]);
-    sp.userData.station = k;
     sp.userData.baseY = high;
     scene.add(sp);
-    pickables.push(sp);
-    signs[k] = { sprite: sp, ctx: cv.getContext("2d"), tex: tex, photo: null, icon: svgImg(ART.iconFor(stn)) };
-    signs[k].icon.onload = function () { drawSign(k); };
+    var sgo = { sprite: sp, ctx: cv.getContext("2d"), tex: tex, photo: null, icon: svgImg(ART.iconFor(stn)) };
+    if (chosen) {
+      sp.userData.station = k;
+      pickables.push(sp);
+      signs[k] = sgo;
+      sgo.icon.onload = function () { drawSign(k); };
+    } else {
+      sgo.name = stn.name;
+      extraSigns.push(sgo);
+      sgo.icon.onload = function () { paintSign(sgo, stn.name, "locked"); };
+    }
   });
 
   // 照片立牌：老師匯入照片後，掛在地標上方
@@ -1238,7 +1268,7 @@
   }
 
   /* ---------- 公園的樹、外圍的房子（刻意放少、顏色放淡） ---------- */
-  var parkIdx = ST.filter(function (s) { return s.kind === "park" || s.kind === "pond"; }); // 公園裡的站（東和、天和）旁邊不種樹
+  var parkIdx = ALL.filter(function (s) { return s.kind === "park" || s.kind === "pond"; }); // 公園裡的站（東和、天和）旁邊不種樹
   for (i = 0; PARK && parkIdx.length && i < 24; i++) {
     var tx = PARK.x - PARK.w / 2 + 0.8 + rnd() * (PARK.w - 1.6);
     var tz = PARK.z - PARK.d / 2 + 0.8 + rnd() * (PARK.d - 1.6);
@@ -1249,7 +1279,7 @@
   var wallColors = [0xf4eee3, 0xece6db, 0xf1e6d6];
   var roofColors = [0xd9a89c, 0xb7c4d3, 0xc8bba9];
   function nearStation(x, z, r) {
-    for (var k = 0; k < ST.length; k++) if (Math.hypot(x - ST[k].pos[0], z - ST[k].pos[1]) < r) return true;
+    for (var k = 0; k < ALL.length; k++) if (Math.hypot(x - ALL[k].pos[0], z - ALL[k].pos[1]) < r) return true;
     return false;
   }
   for (var hx = -40; hx <= 40; hx += 6) {
@@ -1526,6 +1556,7 @@
   $("menuBtn").onclick = function () { $("menu").classList.toggle("show"); };
   function closeMenu() { $("menu").classList.remove("show"); }
   $("zyBtn").onclick = function () { state.zhuyin = !state.zhuyin; refresh(); if (cardOpen()) openStation(peek >= 0 ? peek : state.at); };
+  $("planMenuBtn").onclick = function () { openPlan(); };
   $("shareMenuBtn").onclick = function () { closeMenu(); openShare(); };
   var resetArm = 0;
   $("resetBtn").onclick = function () {
@@ -1604,8 +1635,8 @@
   function frontYaw(k) {
     // 三玉國小在馬路南側、校門朝北：平常的鏡頭（從南邊往北看）會被校舍擋住，所以學校（和回到學校）直接從校門這一側看
     if (ST[k].kind === "school") {
-      var si = ST.findIndex(function (z) { return z.kind === "school" && !z.noBuilding; });
-      if (si >= 0 && buildings[si]) return buildings[si].rotation.y + 0.45;
+      var si = ALL.findIndex(function (z) { return z.kind === "school" && !z.noBuilding; });
+      if (si >= 0 && allB[si]) return allB[si].rotation.y + 0.45;
     }
     if (ST[k].noBuilding || !buildings[k]) return BASE_YAW;
     var f = buildings[k].rotation.y + 0.45, d = Math.atan2(Math.sin(f - BASE_YAW), Math.cos(f - BASE_YAW));
@@ -1880,9 +1911,9 @@
     return cv;
   }
   // 踏查日期：老師在分享視窗選（沒選就用今天），分享圖、影片開場、檔名都用這個
-  var walkDay = "";
+  
   function walkDate() {
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(walkDay), d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date();
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(plan.date), d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date();
     return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
   }
   function walkDateText() { var w = walkDate(); return w.y + "年" + w.m + "月" + w.d + "日"; }
@@ -1934,6 +1965,115 @@
       return cv;
     });
   }
+  /* ---------- 出發設定：踏查日期＋走過哪些地點（順序） ----------
+   * 地圖上畫出所有地點；小隊只在「踏查地圖」清單裡的地點停下，順序照清單。
+   * 存在 localStorage 的獨立 key（PLAN_KEY）。順序有改就從第一站重新開始（走過的紀錄清掉、照片留著）。 */
+  function todayText() { var t = new Date(); return t.getFullYear() + "-" + ("0" + (t.getMonth() + 1)).slice(-2) + "-" + ("0" + t.getDate()).slice(-2); }
+  function defaultIds() { return ALL.map(function (z) { return z.id; }); }
+  var draft = null;
+  function closePlan() { $("plan").classList.remove("show"); draft = null; }
+  function openPlan() {
+    closeMenu();
+    if (cardOpen()) closeCard();
+    draft = { date: plan.date || todayText(), ids: ST.map(function (z) { return z.id; }) };
+    renderPlan();
+    $("plan").classList.add("show");
+  }
+  function stopById(id) { return ALL.filter(function (z) { return z.id === id; })[0]; }
+  function renderPlan() {
+    var box = $("planBox"), same = draft.ids.join() === ST.map(function (z) { return z.id; }).join();
+    box.innerHTML = "";
+    var x = el("button", "x", "✕"); x.setAttribute("aria-label", "關閉"); x.onclick = closePlan;
+    box.appendChild(x);
+    box.appendChild(el("h3", "", "出發設定"));
+    var dayRow = el("label", "dayPick", '<span class="lb">踏查日期</span> <input type="date" id="walkDay">');
+    box.appendChild(dayRow);
+    var dayIn = dayRow.querySelector("input");
+    dayIn.value = draft.date;
+    dayIn.onchange = function () { draft.date = dayIn.value || todayText(); };
+    box.appendChild(el("h4", "", "踏查地圖　<small>小隊會照順序停在這些地點</small>"));
+    var list = el("div", "planList");
+    draft.ids.forEach(function (id, i) {
+      var z = stopById(id), t = el("div", "ptile");
+      t.dataset.id = id;
+      t.innerHTML = '<span class="pn">' + (i + 1) + '</span><span class="pi">' + ART.iconFor(z) + '</span><span class="pt">' + zy(z.name) + '</span>';
+      var rm = el("button", "prm", "✕"); rm.setAttribute("aria-label", "移除" + z.name); rm.title = "移除";
+      rm.onclick = function () { draft.ids.splice(i, 1); renderPlan(); };
+      var mv = el("span", "pmv");
+      var lf = el("button", "", "◀"), rt = el("button", "", "▶");
+      lf.setAttribute("aria-label", "往前移"); rt.setAttribute("aria-label", "往後移");
+      lf.disabled = i === 0; rt.disabled = i === draft.ids.length - 1;
+      lf.onclick = function () { var a = draft.ids; a.splice(i - 1, 0, a.splice(i, 1)[0]); renderPlan(); };
+      rt.onclick = function () { var a = draft.ids; a.splice(i + 1, 0, a.splice(i, 1)[0]); renderPlan(); };
+      mv.appendChild(lf); mv.appendChild(rt);
+      t.appendChild(rm); t.appendChild(mv);
+      list.appendChild(t);
+    });
+    box.appendChild(list);
+    var left = ALL.filter(function (z) { return draft.ids.indexOf(z.id) < 0; });
+    box.appendChild(el("h4", "", "預備地點　<small>點一下就加到最後面</small>"));
+    var pool = el("div", "planPool");
+    left.forEach(function (z) {
+      var b = el("button", "pchip", '<span class="pi">' + ART.iconFor(z) + "</span>＋ " + zy(z.name));
+      b.onclick = function () { draft.ids.push(z.id); renderPlan(); };
+      pool.appendChild(b);
+    });
+    if (!left.length) pool.appendChild(el("span", "note", "所有地點都已經在踏查地圖上了。"));
+    box.appendChild(pool);
+    var warn = draft.ids.length < 2;
+    box.appendChild(el("p", "note" + (warn ? " warn" : ""), warn ? "至少要選 2 個地點。" : same ? "" : "⚠ 順序或地點有改，套用後會從第一站重新出發（走過的紀錄會清掉，照片會留著）。"));
+    var row = el("div", "planBtns");
+    var rs = el("button", "btn gray", "恢復預設"); rs.onclick = function () { draft.ids = defaultIds(); renderPlan(); };
+    var ok = el("button", "btn", same ? "儲存日期" : "套用並重新出發"); ok.disabled = warn;
+    ok.onclick = function () { applyPlan(); };
+    var cn = el("button", "btn gray", "取消"); cn.onclick = closePlan;
+    row.appendChild(rs); row.appendChild(cn); row.appendChild(ok);
+    box.appendChild(row);
+    enableDrag(list);
+  }
+  // 拖曳換順序：按住方塊（不是按鈕）拖到別的方塊上，放開就換位置
+  function enableDrag(list) {
+    var drag = null;
+    list.addEventListener("pointerdown", function (e) {
+      var t = e.target.closest(".ptile");
+      if (!t || e.target.closest("button")) return;
+      drag = { t: t, x: e.clientX, y: e.clientY, on: false, id: e.pointerId };
+      try { list.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    list.addEventListener("pointermove", function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return; drag.on = true; drag.t.classList.add("dragging"); }
+      var kids = Array.prototype.slice.call(list.children).filter(function (c) { return c !== drag.t; }), hit = null;
+      kids.forEach(function (c) {
+        var r = c.getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) hit = c;
+      });
+      if (hit) {
+        var after = Array.prototype.indexOf.call(list.children, hit) > Array.prototype.indexOf.call(list.children, drag.t);
+        list.insertBefore(drag.t, after ? hit.nextSibling : hit);
+        Array.prototype.forEach.call(list.children, function (c, i) { c.querySelector(".pn").textContent = i + 1; });
+      }
+    });
+    function end() {
+      if (!drag) return;
+      var was = drag.on; drag = null;
+      if (was) { draft.ids = Array.prototype.map.call(list.children, function (c) { return c.dataset.id; }); renderPlan(); }
+    }
+    list.addEventListener("pointerup", end);
+    list.addEventListener("pointercancel", end);
+  }
+  function applyPlan() {
+    if (!draft || draft.ids.length < 2) return;
+    var ids = draft.ids.slice(), changed = ids.join() !== ST.map(function (z) { return z.id; }).join();
+    plan.date = draft.date;
+    plan.ids = ids.join() === defaultIds().join() ? null : ids;
+    try { localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); } catch (e) {}
+    closePlan();
+    if (changed) {
+      state.visited = {}; state.at = 0; save(); // 地點變了：從第一站重新出發
+      location.reload();
+    } else toast("✅", "已儲存踏查日期");
+  }
   function openShare() {
     closeMenu();
     if (cardOpen()) closeCard();
@@ -1946,13 +2086,10 @@
       (have ? "目前有 " + have + " 站放了照片。" : "<b>還沒有放照片</b>：在每一站的卡片上點「放照片」。")));
     var lb = el("label", "check", '<input type="checkbox" id="shareOk"> 我確認照片只拍到背影，沒有拍到臉、名牌、書包或水壺上的名字');
     box.appendChild(lb);
-    // 踏查日期：寫在分享圖和影片開場（沒選就用今天）
-    var dayRow = el("label", "dayPick", '<span class="lb">踏查日期</span> <input type="date" id="walkDay">');
+    // 踏查日期：在「出發設定」選（沒選就用今天），這裡只顯示
+    var dayRow = el("div", "dayPick", '<span class="lb">踏查日期</span> <span>' + walkDateText() + '</span> <button class="btn gray" id="dayEdit">修改</button>');
     box.appendChild(dayRow);
-    var dayIn = dayRow.querySelector("input");
-    if (!walkDay) { var t = new Date(); walkDay = t.getFullYear() + "-" + ("0" + (t.getMonth() + 1)).slice(-2) + "-" + ("0" + t.getDate()).slice(-2); }
-    dayIn.value = walkDay;
-    dayIn.onchange = function () { walkDay = dayIn.value; }; // 清空就用今天
+    dayRow.querySelector("button").onclick = function () { closeShare(); openPlan(); };
     // 背景音樂：內建合成音樂（沒有版權問題）／老師自己選的音樂檔（版權由老師確認）／不要音樂
     var mus = el("div", "musicPick");
     mus.innerHTML = '<div class="lb">影片背景音樂</div>' +
@@ -2020,6 +2157,7 @@
   function closeShare() { if (!making) $("share").classList.remove("show"); }
   // 彈跳視窗：× 、Esc、點外面都能關（做圖中暫時不能關）
   $("share").addEventListener("click", function (e) { if (e.target === $("share")) closeShare(); });
+  $("plan").addEventListener("click", function (e) { if (e.target === $("plan")) closePlan(); });
   document.addEventListener("keydown", function (e) {
     var tag = document.activeElement && document.activeElement.tagName;
     if (tour.on && e.code === "Space" && tag !== "INPUT" && tag !== "BUTTON") { e.preventDefault(); $("tourPause").click(); return; }
@@ -2028,6 +2166,7 @@
     if ($("film").classList.contains("show")) { if (!film.on) closeFilm(); }
     else if ($("intro").classList.contains("show")) closeIntro();
     else if (tour.on) { stopTour(); closeCard(); }
+    else if ($("plan").classList.contains("show")) closePlan();
     else if ($("share").classList.contains("show")) closeShare();
     else if (cardOpen()) closeCard();
     else closeMenu();
@@ -2059,7 +2198,9 @@
    * 最後回到全圖「我們走過 N 個地方」。在老師的電腦上做好，下載或傳到 LINE，照片不會上傳到網路。
    * 時間長短：FILM_SPEED（走路速度，站上寫 filmSlow 可再放慢）、FILM.intro／hold／photo／empty／recall／outro（秒）。 */
   var FILM_W = 1080, FILM_H = 1080, FILM_SPEED = 16;
-  var FILM = { intro: 3.5, hold: 1.5, photo: 2.4, empty: 1.5, recall: 5.5, outro: 7 }; // hold：小隊停好後幾秒才出現照片；recall：回到學校後鏡頭飛到學校和三玉宮中間，各地點上方出現名稱泡泡
+  var RECALL_SC = 2.0; // 回顧時名稱泡泡的放大倍數（鏡頭距離會自動配合，讓全部都在畫面內）
+  var RECALL_MOVE = 5; // 回顧：鏡頭移動的秒數，後面是定格
+  var FILM = { intro: 3.5, hold: 1.5, photo: 2.4, empty: 1.5, recall: 8, outro: 7 }; // hold：小隊停好後幾秒才出現照片；recall：回到學校後鏡頭飛到學校和三玉宮中間，各地點上方出現名稱泡泡
   var FONT = "'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
   var film = { on: false };
   // 路線的彩帶：沿著路線鋪一條橘色的帶子，影片裡一段一段畫出來
@@ -2085,7 +2226,7 @@
   function filmLength() {
     var t = FILM.intro + FILM.recall + FILM.outro;
     ST.forEach(function (stn, k) {
-      if (k > 0) t += (cum[stn.at] - cum[ST[k - 1].at]) / (FILM_SPEED * (stn.filmSlow || 1)) + 0.25;
+      if (k > 0) t += Math.abs(cum[stn.at] - cum[ST[k - 1].at]) / (FILM_SPEED * (stn.filmSlow || 1)) + 0.25;
       var n = (photos[stn.id] || []).length;
       t += FILM.hold + (n ? n * FILM.photo : FILM.empty);
     });
@@ -2347,10 +2488,10 @@
   function filmPlan() {
     var prev = null;
     return ST.map(function (stn, k) {
-      var fb = k;
       // 學校（含「回到學校」）看的是校舍本身
-      if (stn.kind === "school" && (stn.noBuilding || !buildings[k])) fb = ST.findIndex(function (z, j) { return z.kind === "school" && !z.noBuilding && buildings[j]; });
-      var A = pts[stn.at], B = fb >= 0 && buildings[fb] ? buildings[fb].position : new THREE.Vector3(stn.pos[0], 0, stn.pos[1]);
+      var fb = ALL.indexOf(stn); // fb 是 ALL 的編號（影片的遮擋檢查用所有建築）
+      if (stn.kind === "school" && (stn.noBuilding || !allB[fb])) fb = ALL.findIndex(function (z, j) { return z.kind === "school" && !z.noBuilding && allB[j]; });
+      var A = pts[stn.at], B = fb >= 0 && allB[fb] ? allB[fb].position : new THREE.Vector3(stn.pos[0], 0, stn.pos[1]);
       var yw = Math.atan2(A.x - B.x, A.z - B.z);
       if (stn.filmView && stn.filmView.yaw != null) yw = prev != null ? angTo(prev, stn.filmView.yaw) : stn.filmView.yaw; // 站上指定視角
       else if (prev != null) yw = Math.abs(angTo(prev, yw) - prev) < FILM_SAME ? prev : angTo(prev, yw);
@@ -2359,7 +2500,7 @@
     });
   }
   function filmBoxes() {
-    return buildings.map(function (g) { g.updateMatrixWorld(true); return new THREE.Box3().setFromObject(g); });
+    return allB.map(function (g) { g.updateMatrixWorld(true); return new THREE.Box3().setFromObject(g); });
   }
   var filmRay = new THREE.Ray(), filmHit = new THREE.Vector3();
   function blockedBy(boxes, skip, from, to) {
@@ -2393,7 +2534,7 @@
   var fitCam = new THREE.PerspectiveCamera(45, 1, 0.1, 600), fitV = new THREE.Vector3();
   function filmFit(tgt, yw, py, d0, pl) {
     var bx = film.boxes[pl.fb];
-    if (!bx || ST[pl.fb].kind === "school") return d0; // 校舍太大，不用特別退後
+    if (!bx || ALL[pl.fb].kind === "school") return d0; // 校舍太大，不用特別退後
     var c = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3()), top = bx.max.y, pts4 = [[pl.A.x, 0, pl.A.z], [pl.A.x, 2.2, pl.A.z], [c.x, 0.5, c.z]];
     [-1, 1].forEach(function (a) { [-1, 1].forEach(function (b) { pts4.push([c.x + a * sz.x * 0.3, top, c.z + b * sz.z * 0.3]); }); });
     for (var d = d0; d < d0 * 1.25; d += 1) {
@@ -2403,19 +2544,38 @@
     }
     return d0 * 1.25;
   }
-  // 回顧路線的鏡頭：兩個「在馬路南側」的建築（學校、三玉宮）的中間；距離照兩棟的間距算，才放得進畫面
+  // 回顧路線的鏡頭：從學校慢慢移到「走過的地點圍出的範圍」的底邊中央上空，斜俯（從南邊往北看），
+  // 距離自動算到「所有名稱泡泡和建築都在畫面內」。順序、地點不同都適用（只看走過的地點的位置）。
+  var RECALL_PY = 0.85;
   function recallView() {
-    var sc = ST.filter(function (z) { return z.kind === "school" && !z.noBuilding; })[0], tp = ST.filter(function (z) { return z.kind === "temple"; })[0];
-    var a = new THREE.Vector3(sc.pos[0], 0, sc.pos[1]), b = tp ? new THREE.Vector3(tp.pos[0], 0, tp.pos[1]) : a.clone();
-    var mid = a.clone().add(b).multiplyScalar(0.5), gap = a.distanceTo(b);
-    return { tgt: new THREE.Vector3(mid.x, 0, mid.z - 4), d: Math.max(50, gap * 1.95), py: 1.2 };
+    var lo = new THREE.Vector3(1e9, 0, 1e9), hi = new THREE.Vector3(-1e9, 0, -1e9);
+    ST.forEach(function (z) { lo.x = Math.min(lo.x, z.pos[0]); hi.x = Math.max(hi.x, z.pos[0]); lo.z = Math.min(lo.z, z.pos[1]); hi.z = Math.max(hi.z, z.pos[1]); });
+    var tgt = new THREE.Vector3((lo.x + hi.x) / 2, 2, (lo.z + hi.z) / 2 + 1);
+    var pts5 = [];
+    ST.forEach(function (z, k) {
+      var hw = 3.3 * RECALL_SC * signs[k].ctx.canvas.width / 640; // 名稱泡泡半寬（跟畫面上放大的倍數一致）
+      var hy = z.noBuilding ? 4.6 : z.kind === "river" ? 4.6 : 9;
+      [-1, 1].forEach(function (a) { pts5.push([z.pos[0] + a * hw, hy + 2.2, z.pos[1]], [z.pos[0] + a * hw, hy - 1.2, z.pos[1]]); });
+      pts5.push([z.pos[0], 0, z.pos[1]]);
+    });
+    var d = 40;
+    for (; d < 260; d += 2) {
+      fitCam.aspect = 1; fitCam.updateProjectionMatrix();
+      fitCam.position.copy(camAt(tgt, 0, RECALL_PY, d)); fitCam.lookAt(tgt); fitCam.updateMatrixWorld(true);
+      var ok = pts5.every(function (q) { fitV.set(q[0], q[1], q[2]).project(fitCam); return Math.abs(fitV.x) < 0.88 && fitV.y > -0.8 && fitV.y < 0.8; });
+      if (ok) break;
+    }
+    return { tgt: tgt, d: d, py: RECALL_PY, pos: camAt(tgt, 0, RECALL_PY, d) };
   }
   function filmCam() {
     var f = film, tgt, d, py, yw = BASE_YAW, dt = f.dt || 0.033, lift = 0;
     if (f.phase === "recall") {
-      // 回顧路線：從學校慢慢移到「學校和三玉宮中間」，由上往下俯拍（兩棟都入鏡，名稱泡泡不被遮）
-      var rc = f.recall || (f.recall = recallView());
-      tgt = rc.tgt; d = rc.d; py = rc.py; f.pyV = py; yw = f.plan[ST.length - 1].yaw;
+      // 回顧路線：鏡頭從最後一站（學校）出發，約 5 秒慢慢移到三角形底邊中央上空，之後定格；名稱泡泡一個一個浮現
+      var rc = f.recall;
+      if (!rc) { rc = f.recall = recallView(); rc.fromT = camTarget.clone(); rc.fromP = camPos.clone(); }
+      var u = Math.max(0, Math.min(1, f.t / RECALL_MOVE)); u = u * u * (3 - 2 * u);
+      f.dV = null; f.pyV = rc.py; f.yawV = 0;
+      return { tgt: rc.fromT.clone().lerp(rc.tgt, u), pos: rc.fromP.clone().lerp(rc.pos, u) };
     } else if (f.phase === "intro" || f.phase === "outro" || f.phase === "end") {
       // 開場、結尾：看全圖（高處）；結尾飛到路線三角形的正中間俯拍
       tgt = f.phase === "intro" ? new THREE.Vector3(-2, 0, -6) : new THREE.Vector3(-2, 0, 2); d = f.phase === "intro" ? 108 : 100; py = f.phase === "intro" ? 1.05 : 1.3;
@@ -2436,14 +2596,14 @@
       d = 13 + (dA - 13) * w; py = 0.45 + (pA - 0.45) * w;
       if (f.phase === "walk" && prev) {
         // 走路時的方向：先維持上一站的方向，走到一定程度才轉到這一站的方向
-        var seg = (s1 - s0) / (FILM_SPEED * (st.filmSlow || 1)), rot = Math.abs(angTo(prev.yaw, pl.yaw) - prev.yaw);
+        var seg = Math.abs(s1 - s0) / (FILM_SPEED * (st.filmSlow || 1)), rot = Math.abs(angTo(prev.yaw, pl.yaw) - prev.yaw);
         var p0 = Math.max(0, Math.min(0.7, 1 - rot / FILM_TURN / (seg || 1) * 0.8));
         if (st.filmChase) {
           // 空拍機先跟在小隊後面走，走到 60% 才轉過去
-          if (p < 0.6) { var dd = pointAt(walkS).d; yw = Math.atan2(-dd.x, -dd.z); } else yw = pl.yaw;
+          if (p < 0.6) { /* 往回走時「後面」是路線的前方 */ var dd = pointAt(walkS).d, sg1 = s1 < s0 ? -1 : 1; yw = Math.atan2(-dd.x * sg1, -dd.z * sg1); } else yw = pl.yaw;
         } else if (st.filmLead) {
           // 空拍機在小隊前面、面對小隊走，走到 60% 才轉向建築
-          if (p < 0.6) { var dl = pointAt(walkS).d; yw = Math.atan2(dl.x, dl.z); } else yw = pl.yaw;
+          if (p < 0.6) { var dl = pointAt(walkS).d, sg2 = s1 < s0 ? -1 : 1; yw = Math.atan2(dl.x * sg2, dl.z * sg2); } else yw = pl.yaw;
         } else yw = p >= p0 ? pl.yaw : prev.yaw;
       } else yw = pl.yaw;
     }
@@ -2694,8 +2854,8 @@
     });
     var n = nextIndex();
     // 全圖時站牌放大（畫面越窄鏡頭拉越遠，站牌也跟著放大），名字才看得清楚
-    var recalling = film.on && film.phase === "recall" && film.t > 1.2 && film.t < 4.2; // 名稱泡泡顯示約 3 秒
-    var sc = recalling ? 1.7 : camMode === "overview" ? 1.6 * Math.max(1, Math.min(1.7, 1.75 / camera.aspect)) : 0.9;
+    var recalling = film.on && film.phase === "recall" && film.t > 0.8; // 名稱泡泡：鏡頭移動時一個一個浮現，定格時全部都在畫面裡
+    var sc = recalling ? RECALL_SC : camMode === "overview" ? 1.6 * Math.max(1, Math.min(1.7, 1.75 / camera.aspect)) : 0.9;
     signs.forEach(function (sg, k) {
       var bounce = (k === n && !walking) ? Math.abs(Math.sin(time * 3)) * 0.6 : 0;
       sg.sprite.position.y = sg.sprite.userData.baseY + bounce;
@@ -2703,8 +2863,15 @@
       var show = film.on ? recalling : (camMode === "overview" || (k === state.at && !walking && !cardOpen()));
       sg.sprite.visible = show;
       if (show && !film.on) fadeUnderTop(sg.sprite);
-      if (film.on && show) sg.sprite.material.opacity = 1;
+      if (film.on && show) sg.sprite.material.opacity = Math.max(0, Math.min(1, (film.t - 0.8 - k * 0.3) / 0.6)); // 依走過的順序淡入
       if (sg.photo) { sg.photo.visible = show && !film.on; if (show && !film.on) fadeUnderTop(sg.photo); }
+    });
+    extraSigns.forEach(function (sg) { // 沒選進這次踏查的地點，只在全圖時顯示灰色名牌
+      var show = camMode === "overview" && !film.on;
+      sg.sprite.visible = show;
+      if (!show) return;
+      sg.sprite.scale.set(6.6 * sc * sg.ctx.canvas.width / 640, 2.27 * sc, 1);
+      fadeUnderTop(sg.sprite);
     });
     ring.scale.setScalar(1 + Math.sin(time * 3) * 0.08);
     centerPick.forEach(function (cs) { cs.scale.set(6 * 1.6, 2.8 * 1.6, 1); cs.visible = camMode === "overview" && !film.on; });
@@ -2726,7 +2893,7 @@
     else if (offNow !== offWant) { offNow = offWant; applyOffset(); }
     var c = film.on ? filmCam() : desiredCam();
     var outro = film.on && (film.phase === "outro" || film.phase === "end" || film.phase === "recall");
-    var lerp = first ? 1 : 1 - Math.pow(film.on ? (outro ? 0.3 : 0.0005) : 0.05, dt); // 結尾拉高要慢
+    var lerp = first ? 1 : 1 - Math.pow(film.on ? (film.phase === "recall" ? 0.02 : outro ? 0.3 : 0.0005) : 0.05, dt); // 結尾拉高要慢
     first = false;
     camTarget.lerp(c.tgt, lerp);
     camPos.lerp(c.pos, lerp);
