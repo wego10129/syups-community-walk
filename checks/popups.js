@@ -1,7 +1,9 @@
 // 彈窗共用檢查：開著的時候要有看得到、夠大、在畫面內的關閉鈕，按下去真的會關。
 async function checkPopup(page, L, name, popSel, boxSel, vp) {
   const tag = name + '（' + vp.width + '×' + vp.height + '）';
-  await page.waitForTimeout(1000); // 等進場動畫跑完再量位置
+  // 等進場動畫真的跑完再量位置（CI 機器沒有顯示卡，3D 頁面很慢，不能只等固定秒數）
+  await page.evaluate(function () { return Promise.all(document.getAnimations().map(function (a) { return a.finished.catch(function () {}); })); });
+  await page.waitForTimeout(300);
   const state = await page.evaluate(function (a) {
     const pop = document.querySelector(a.popSel);
     if (!pop || getComputedStyle(pop).display === 'none') return { open: false };
@@ -17,7 +19,7 @@ async function checkPopup(page, L, name, popSel, boxSel, vp) {
   if (!state.inView) L.fail(tag + ' 關閉鈕跑到畫面外');
   if (state.boxRight > vp.width + 1 || state.boxLeft < -1) L.fail(tag + ' 視窗超出畫面寬度');
   try {
-    await page.click(popSel + ' .x, ' + popSel + ' [aria-label="關閉"]', { timeout: 3000 });
+    await page.click(popSel + ' .x, ' + popSel + ' [aria-label="關閉"]', { timeout: 20000 });
   } catch (e) {
     L.fail(tag + ' 關閉鈕看不到或按不到');
     await page.keyboard.press('Escape'); // 讓後面的檢查還能繼續
