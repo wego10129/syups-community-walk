@@ -1,0 +1,21 @@
+name: 失敗條件檢查
+
+# 每次推送、每個 PR 都跑 checks/ 裡所有 FC-*.js。條件清單見 failure-conditions.md。
+on:
+  push:
+  pull_request:
+
+jobs:
+  failure-conditions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 安裝 Playwright 與 Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: 跑全部失敗條件檢查
+        run: node checks/run-all.js
