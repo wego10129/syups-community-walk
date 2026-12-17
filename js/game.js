@@ -2057,9 +2057,9 @@
   /* ---------- 家長分享影片（像 Relive 那樣的 3D 飛行影片） ----------
    * 直接錄這張 3D 地圖：先看全圖和標題 → 小隊一站一站走，路線一段一段畫出來 → 到站時照片彈出來 →
    * 最後回到全圖「我們走過 N 個地方」。在老師的電腦上做好，下載或傳到 LINE，照片不會上傳到網路。
-   * 時間長短：FILM_SPEED（走路速度，站上寫 filmSlow 可再放慢）、FILM.intro／hold／photo／empty／recall／outro（秒）。 */
+   * 時間長短：FILM_SPEED（走路速度，站上寫 filmSlow 可再放慢）、FILM.intro／hold／photo／empty／outro（秒）。 */
   var FILM_W = 1080, FILM_H = 1080, FILM_SPEED = 16;
-  var FILM = { intro: 3.5, hold: 1.5, photo: 2.4, empty: 1.5, recall: 5.5, outro: 7 }; // hold：小隊停好後幾秒才出現照片；recall：回到學校後鏡頭飛到學校和三玉宮中間，各地點上方出現名稱泡泡
+  var FILM = { intro: 3.5, hold: 1.5, photo: 2.4, empty: 1.5, outro: 7 }; // hold：小隊停好後幾秒才出現照片；回到學校後直接拉到上空俯拍（outro），徽章同時出現
   var FONT = "'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
   var film = { on: false };
   // 路線的彩帶：沿著路線鋪一條橘色的帶子，影片裡一段一段畫出來
@@ -2083,7 +2083,7 @@
   function showRibbon(s) { ribbon.geometry.setDrawRange(0, Math.max(0, Math.floor(s / ribbon.userData.step)) * 6); }
 
   function filmLength() {
-    var t = FILM.intro + FILM.recall + FILM.outro;
+    var t = FILM.intro + FILM.outro;
     ST.forEach(function (stn, k) {
       if (k > 0) t += (cum[stn.at] - cum[ST[k - 1].at]) / (FILM_SPEED * (stn.filmSlow || 1)) + 0.25;
       var n = (photos[stn.id] || []).length;
@@ -2316,15 +2316,13 @@
     else if (f.phase === "arrive") {
       var n = f.imgs[f.k].length, stay = FILM.hold + (n ? n * FILM.photo : FILM.empty);
       if (f.t > stay) {
-        if (f.k + 1 >= ST.length) { f.phase = "recall"; f.t = 0; }
+        if (f.k + 1 >= ST.length) { f.phase = "outro"; f.t = 0; } // 回到學校後直接拉到上空俯拍，接著徽章
         else {
           f.k++; f.phase = "walk"; f.t = 0; f.speed = ST[f.k].filmSlow || 1;
           walkTarget = cum[ST[f.k].at]; walking = true;
           arriveCb = function () { if (film.on) { film.phase = "arrive"; film.t = 0; } };
         }
       }
-    } else if (f.phase === "recall" && f.t > FILM.recall) {
-      f.phase = "outro"; f.t = 0;
     } else if (f.phase === "outro" && f.t > FILM.outro) {
       f.phase = "end";
       try { f.rec.stop(); } catch (e) {}
@@ -2403,20 +2401,9 @@
     }
     return d0 * 1.25;
   }
-  // 回顧路線的鏡頭：兩個「在馬路南側」的建築（學校、三玉宮）的中間；距離照兩棟的間距算，才放得進畫面
-  function recallView() {
-    var sc = ST.filter(function (z) { return z.kind === "school" && !z.noBuilding; })[0], tp = ST.filter(function (z) { return z.kind === "temple"; })[0];
-    var a = new THREE.Vector3(sc.pos[0], 0, sc.pos[1]), b = tp ? new THREE.Vector3(tp.pos[0], 0, tp.pos[1]) : a.clone();
-    var mid = a.clone().add(b).multiplyScalar(0.5), gap = a.distanceTo(b);
-    return { tgt: new THREE.Vector3(mid.x, 0, mid.z - 4), d: Math.max(50, gap * 1.95), py: 1.2 };
-  }
   function filmCam() {
     var f = film, tgt, d, py, yw = BASE_YAW, dt = f.dt || 0.033, lift = 0;
-    if (f.phase === "recall") {
-      // 回顧路線：從學校慢慢移到「學校和三玉宮中間」，由上往下俯拍（兩棟都入鏡，名稱泡泡不被遮）
-      var rc = f.recall || (f.recall = recallView());
-      tgt = rc.tgt; d = rc.d; py = rc.py; f.pyV = py; yw = f.plan[ST.length - 1].yaw;
-    } else if (f.phase === "intro" || f.phase === "outro" || f.phase === "end") {
+    if (f.phase === "intro" || f.phase === "outro" || f.phase === "end") {
       // 開場、結尾：看全圖（高處）；結尾飛到路線三角形的正中間俯拍
       tgt = f.phase === "intro" ? new THREE.Vector3(-2, 0, -6) : new THREE.Vector3(-2, 0, 2); d = f.phase === "intro" ? 108 : 100; py = f.phase === "intro" ? 1.05 : 1.3;
       f.pyV = py;
@@ -2452,8 +2439,8 @@
     if (f.tyaw == null || Math.abs(angTo(f.tyaw, yw) - f.tyaw) > 1e-4) {
       f.tyaw = yw; f.rotFrom = f.yawV; f.rotTot = Math.abs(angTo(f.yawV, yw) - f.yawV);
     }
-    var dy = angTo(f.yawV, yw) - f.yawV, big = f.phase === "intro" || f.phase === "outro" || f.phase === "end" || f.phase === "recall";
-    var cap = (f.phase === "outro" || f.phase === "end" || f.phase === "recall" ? 0.6 : big ? 1.2 : FILM_TURN) * dt;
+    var dy = angTo(f.yawV, yw) - f.yawV, big = f.phase === "intro" || f.phase === "outro" || f.phase === "end";
+    var cap = (f.phase === "outro" || f.phase === "end" ? 0.6 : big ? 1.2 : FILM_TURN) * dt;
     f.yawV += Math.max(-cap, Math.min(cap, dy * (1 - Math.pow(0.02, dt))));
     // 轉得多的時候先拉高，從小隊頭頂繞過去（轉到一半最高）
     if (!big && f.rotTot > 0.05) {
@@ -2519,7 +2506,6 @@
       c.restore();
       return;
     }
-    if (f.phase === "recall") return; // 只有左上角標題，名稱泡泡是 3D 畫面裡的站牌
     var stn = ST[f.k];
     if (f.phase === "walk") {
       // 下方：要去哪裡
@@ -2725,7 +2711,7 @@
     if (Math.abs(offNow - offWant) > 0.002) { offNow += (offWant - offNow) * (1 - Math.pow(0.03, dt)); applyOffset(); }
     else if (offNow !== offWant) { offNow = offWant; applyOffset(); }
     var c = film.on ? filmCam() : desiredCam();
-    var outro = film.on && (film.phase === "outro" || film.phase === "end" || film.phase === "recall");
+    var outro = film.on && (film.phase === "outro" || film.phase === "end");
     var lerp = first ? 1 : 1 - Math.pow(film.on ? (outro ? 0.3 : 0.0005) : 0.05, dt); // 結尾拉高要慢
     first = false;
     camTarget.lerp(c.tgt, lerp);
