@@ -64,7 +64,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     const errs = [], ctx = await browser.newContext({viewport: {width: 1024, height: 768}}), pg = await open(ctx, errs, '?student');
     await pg.evaluate('__walk.startTour()');
     const n = await pg.evaluate('TOUR.stations.length');
-    if (!(await until(pg, '!__walk.tour.on', 60 * n))) L.fail('「再走一次」沒有自己走完（停在第 ' + (await pg.evaluate('__walk.tour.k') + 1) + ' 站）');
+    if (!(await until(pg, '!__walk.tour.on', 25 * n))) L.fail('「再走一次」沒有自己走完（停在第 ' + (await pg.evaluate('__walk.tour.k') + 1) + ' 站）');
     else if (await pg.evaluate('__walk.state.at') !== n - 1) L.fail('「再走一次」結束時不在最後一站');
     errs.forEach(function (e) { L.fail('再走一次時程式錯誤：' + e); });
     await ctx.close();
