@@ -916,8 +916,9 @@
       box(2.1, 0.15, 1.9, 0xd2cdc2, -3.3, 6.6, Z + 0.4, g);
       var mural = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.6), texMat(libraryMuralTex()));
       mural.position.set(-3.3, 1.8, Z + 0.4 + 0.935); g.add(mural);
-      var towerText = signMesh("天母愛閱讀", 0.8, 3.4, { bg: "#e4e0d6", fg: "#8d8a84", vertical: true }); // 塔樓上的灰色大字
-      towerText.position.set(-3.3, 4.75, Z + 0.4 + 0.935); g.add(towerText);
+      var towerText = signMesh("天母愛閱讀", 0.8, 3.4, { bg: "#e4e0d6", fg: "#6c6a64", vertical: true }); // 塔樓上的灰色大字
+      towerText.position.set(-3.3, 4.75, Z + 0.4 + 0.95); towerText.material.polygonOffset = true; towerText.material.polygonOffsetFactor = -2; towerText.material.polygonOffsetUnits = -2; // 貼在塔樓平面上，避免和牆面搶深度被吃掉
+      g.add(towerText);
       // 樹籬、館名招牌、門口的小樹
       [[-1.6, 1.3], [0.2, 1.5], [1.9, 1.3]].forEach(function (p) { box(p[1] + 0.3, 0.7, 0.8, 0x4f9a55, p[0], 0.15, 1.75, g); });
       var lsign = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.9), texMat(librarySignTex()));
@@ -934,10 +935,10 @@
       ball(0.45, 0x9a9a92, 1.9, 0.2, 0.8, g);
       ball(0.35, 0xa8a69c, -1.9, 0.15, 1.0, g);
     },
-    // 天和公園（天母東路 69 巷旁）：照實景照片（2026-11 使用者提供）。
-    // 認得出來的特徵：木屑鋪的遊戲場、深色木頭的遊戲塔（斜斜的屋頂、紅色牆板、爬梯）、
-    // 從塔上溜下來的不鏽鋼滑梯（上段是管子）、灰色拱架吊著的紅色攀爬網、
-    // 石頭柱子的長涼亭和木頭長椅、矮樹叢、大樹
+    // 東和公園（湯姆森林冒險遊戲場；原本放在天和公園的遊樂場，2026-12-16 搬到東和）：
+    // 認得出來的特徵：木屑鋪的遊戲場、深色木頭的高架平台（八角形涼亭屋頂、紅色牆板、爬梯）、
+    // 從平台上溜下來的不鏽鋼螺旋管溜滑梯（黃色接頭）、灰色拱架吊著的紅色攀爬網、藍色鞦韆、木樁跳樁、
+    // 紅褐色欄杆的小木橋、石頭柱子的長涼亭和木頭長椅、大樹
     park: function (g) {
       var WOOD = 0x6b4a32, STEEL = 0xc9ced3;
       // 木屑地面和水泥路緣
@@ -952,8 +953,8 @@
       box(1.2, 0.75, 0.08, 0x7a5638, TX, 1.3, TZ - 0.58, g);
       box(0.08, 0.75, 1.2, 0x7a5638, TX - 0.58, 1.3, TZ, g);
       for (var sl = -0.45; sl <= 0.45; sl += 0.18) box(0.06, 0.7, 0.04, 0x7a5638, TX + sl, 1.3, TZ + 0.58, g); // 前面的欄杆
-      var troof = box(1.6, 0.08, 1.5, 0x55595d, TX, 2.75, TZ, g);
-      troof.rotation.x = 0.35;
+      var troof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.75, 8), mat(0x55595d)); // 八角涼亭的屋頂
+      troof.position.set(TX, 3.1, TZ); g.add(troof);
       box(0.9, 0.55, 0.06, 0xd8392b, TX - 0.2, 1.95, TZ - 0.62, g); // 紅色牆板
       for (var st = 0; st < 4; st++) box(0.7, 0.06, 0.25, WOOD, TX - 0.1, 0.25 + st * 0.28, TZ + 0.75 + (3 - st) * 0.2, g); // 爬梯
       // 不鏽鋼滑梯：從塔上往右前方溜下來，上段是管子
@@ -1004,9 +1005,55 @@
       });
       // 矮樹叢和大樹
       box(2.0, 0.55, 0.6, 0x4f9a55, -2.4, 0, 2.1, g);
-      box(1.4, 0.5, 0.6, 0x5aa35f, 3.9, 0, -1.4, g);
       banyan(-3.9, -2.6, 1.0, g);
       banyan(4.4, 1.6, 0.9, g);
+      // 滑梯管子上的黃色接頭
+      [0.35, 0.8].forEach(function (t) {
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.05, 6, 14), mat(0xf2c230));
+        ring.position.set(S[0] + (M[0] - S[0]) * t, S[1] + (M[1] - S[1]) * t, S[2] + (M[2] - S[2]) * t);
+        ring.rotation.y = Math.atan2(M[0] - S[0], M[2] - S[2]);
+        g.add(ring);
+      });
+      // 藍色鞦韆（兩個座位）
+      var SW = new THREE.Group(); SW.position.set(4.3, 0, -0.9); SW.rotation.y = Math.PI / 2; g.add(SW);
+      [-0.9, 0.9].forEach(function (x) { box(0.1, 1.9, 0.1, 0x7a8087, x, 0, 0, SW); });
+      box(2.0, 0.1, 0.1, 0x7a8087, 0, 1.85, 0, SW);
+      [-0.4, 0.4].forEach(function (x) { box(0.03, 1.4, 0.03, 0x555a60, x, 0.45, 0, SW); box(0.4, 0.06, 0.22, 0x3a86c8, x, 0.4, 0, SW); });
+      // 木樁跳樁
+      [[-1.2, 1.7, 0.3], [-0.75, 2.1, 0.45], [-0.2, 2.4, 0.35], [0.4, 2.7, 0.5]].forEach(function (c) { cyl(0.2, 0.22, c[2], 0x8a6142, c[0], 0, c[1], g, 8); });
+      // 紅褐色欄杆的小木橋
+      box(1.8, 0.1, 0.8, 0x8a6142, -3.4, 0.25, 2.7, g);
+      [-0.4, 0.4].forEach(function (z) { box(1.8, 0.3, 0.05, 0xa0452f, -3.4, 0.35, 2.7 + z, g); });
+    },
+    // 天和公園：池塘、紅色涼亭、古蹟「番井沸泉」（石砌的泉井和石碑）、大樹、樹上的臺灣藍鵲
+    pond: function (g) {
+      // 池塘：石頭圍邊、藍色水面
+      var rim = cyl(3.1, 3.1, 0.14, 0xb9b3a8, 0, 0, 0.2, g, 32); rim.scale.z = 0.78;
+      var water = cyl(2.85, 2.85, 0.12, 0x6fb7dc, 0, 0.04, 0.2, g, 32); water.scale.z = 0.78;
+      ball(0.25, 0x9a9a92, 1.6, 0.1, 1.3, g); ball(0.18, 0xa8a69c, -1.8, 0.1, 0.9, g);
+      // 紅色涼亭：四根紅柱、深色瓦的四坡屋頂、石頭地台
+      var PX = -0.6, PZ = -3.0;
+      box(3.0, 0.2, 3.0, 0xcfc8bc, PX, 0, PZ, g);
+      [-1.2, 1.2].forEach(function (x) { [-1.2, 1.2].forEach(function (z) { box(0.22, 2.0, 0.22, 0xc23a2e, PX + x, 0.2, PZ + z, g); }); });
+      box(3.0, 0.14, 3.0, 0xa83226, PX, 2.1, PZ, g);
+      hipRoof(3.8, 3.8, 1.0, 0x4a4f55, 2.25, g, PX, PZ);
+      cyl(0.04, 0.04, 0.5, 0xe8b83a, PX, 3.25, PZ, g, 6);
+      box(1.4, 0.08, 0.4, 0x5a3e2a, PX, 0.5, PZ - 0.9, g); // 涼亭裡的長椅
+      // 古蹟「番井沸泉」：石砌的圓形泉井、旁邊的石碑
+      var wx = 3.0, wz = -1.6;
+      cyl(0.75, 0.85, 0.55, 0x9b9690, wx, 0, wz, g, 14);
+      cyl(0.55, 0.55, 0.06, 0x6fb7dc, wx, 0.52, wz, g, 14);
+      for (var k = 0; k < 5; k++) box(0.34, 0.06, 0.2, 0x7d7873, wx + Math.cos(k * 1.26) * 0.8, 0.28, wz + Math.sin(k * 1.26) * 0.8, g).rotation.y = -k * 1.26;
+      box(0.9, 1.1, 0.14, 0x7d7873, wx - 1.5, 0, wz - 0.2, g); // 石碑
+      box(0.6, 0.5, 0.03, 0xe9e4da, wx - 1.5, 0.35, wz - 0.1, g); // 碑上的說明牌
+      // 大樹，樹上停著一隻臺灣藍鵲（藍身體、黑頭、白肚子、長長的尾巴）
+      banyan(-3.8, 1.2, 1.15, g);
+      var tree2 = banyan(4.0, 2.6, 1.0, g);
+      var bird = new THREE.Group(); bird.position.set(-3.1, 3.15, 1.2); g.add(bird);
+      ball(0.2, 0x2f6fd0, 0, 0, 0, bird); ball(0.13, 0x1b1b1f, 0.17, 0.1, 0, bird); ball(0.1, 0xf4f1ea, 0.04, -0.12, 0, bird);
+      box(0.7, 0.04, 0.12, 0x3a86e8, -0.55, 0.0, 0, bird).position.y = -0.02;
+      box(0.1, 0.04, 0.04, 0xd8392b, 0.32, 0.08, 0, bird);
+      box(1.8, 0.5, 0.6, 0x4f9a55, -2.6, 0, 3.4, g);
     }
   };
 
@@ -1191,11 +1238,11 @@
   }
 
   /* ---------- 公園的樹、外圍的房子（刻意放少、顏色放淡） ---------- */
-  var parkIdx = ST.findIndex(function (s) { return s.kind === "park"; });
-  for (i = 0; PARK && parkIdx >= 0 && i < 24; i++) {
+  var parkIdx = ST.filter(function (s) { return s.kind === "park" || s.kind === "pond"; }); // 公園裡的站（東和、天和）旁邊不種樹
+  for (i = 0; PARK && parkIdx.length && i < 24; i++) {
     var tx = PARK.x - PARK.w / 2 + 0.8 + rnd() * (PARK.w - 1.6);
     var tz = PARK.z - PARK.d / 2 + 0.8 + rnd() * (PARK.d - 1.6);
-    if (Math.hypot(tx - ST[parkIdx].pos[0], tz - ST[parkIdx].pos[1]) < 5.5) continue;
+    if (parkIdx.some(function (ps) { return Math.hypot(tx - ps.pos[0], tz - ps.pos[1]) < 5.5; })) continue;
     if (distToRoute(tx, tz) < 2.2 || distToRiver(tx, tz) < 1.6) continue;
     tree(tx, tz, 0.8 + rnd() * 0.4);
   }
@@ -1271,7 +1318,7 @@
     box(0.04, 0.35, 0.5, 0xe8704a, 0.42, 1.05, 0.25, t);
     return t;
   }
-  [[1.3, 0, "teacher"], [-0.9, 0.38, 0xd8473a, 0x4a7fc1], [-0.9, -0.38, 0xf0a030, 0x3f9b5f], [-1.8, 0.38, 0x9a6fc1, 0xe8704a], [-1.8, -0.38, 0x3f9b5f, 0xd8473a]]
+  [[1.9, 0, "teacher"], [-0.8, 0.7, 0xd8473a, 0x4a7fc1], [-0.8, -0.7, 0xf0a030, 0x3f9b5f], [-2.1, 0.7, 0x9a6fc1, 0xe8704a], [-2.1, -0.7, 0x3f9b5f, 0xd8473a]]
     .forEach(function (m) {
       var p;
       if (m[2] === "teacher") p = teacherPerson();
@@ -1318,7 +1365,7 @@
 
   /* ---------- 鏡頭 ---------- */
   var camMode = "follow";
-  var yaw = 0.5, pitch = 1.0, dist = 30;
+  var yaw = 0.5, pitch = 0.53, dist = 12.8; // 預設像空拍機從約 6.5 公尺高往下拍（sin(0.53)×12.8），停站時再往後退；照使用者提供的學校畫面調
   var yawView = yaw;
   var CAM_TURN = 0.6;  // 鏡頭每秒最多轉幾弧度（0.6 ≈ 每秒 35 度）
   var BASE_YAW = 0.5;  // 鏡頭平常的方向（北邊在上面，像看地圖），走路時固定這個方向
@@ -1328,25 +1375,27 @@
   var camTarget = new THREE.Vector3(), camPos = new THREE.Vector3();
   function cardOpen() { return $("card").classList.contains("show"); }
   function desiredCam() {
-    var tgt, d = dist;
+    var tgt, d = dist, py = pitch, hgt = Math.sin(pitch) * dist; // hgt：鏡頭離地的高度（走路時約 3 公尺），停在站上時往後退但高度不變
     if (camMode === "overview") {
+      py = 1.0; hgt = 0;
       // 全圖：畫面越窄（iPad 4:3、直式）鏡頭拉越遠，整張地圖才放得下，北邊的站牌不會跑到徽章底下
-      tgt = new THREE.Vector3(-2, 0, -7); d = 86 * Math.max(1, Math.min(1.7, 1.75 / camera.aspect));
+      tgt = new THREE.Vector3(-1, 0, -1); d = 98 * Math.max(1, Math.min(1.7, 1.75 / camera.aspect));
     }
     else if (cardOpen() && !walking) {
       // 打開卡片時，鏡頭拉近到這一站的建築（照片在右邊，3D 在左邊，方便對照）
       var s = ST[peek >= 0 ? peek : state.at];
       tgt = peek >= 0 ? new THREE.Vector3(s.pos[0], 2, s.pos[1])
         : new THREE.Vector3((s.pos[0] + kid.position.x) / 2, 2, (s.pos[1] + kid.position.z) / 2);
-      d = Math.min(dist, 24);
+      d = dist * 1.8;
     } else if (!walking && !ST[state.at].noBuilding) {
       // 停在站上：對準小隊和建築的中間，建築上方的站牌才不會跑到畫面最上面被徽章擋住
       var s2 = ST[state.at];
       tgt = new THREE.Vector3((s2.pos[0] + kid.position.x) / 2, 2, (s2.pos[1] + kid.position.z) / 2);
+      d = dist * 1.8;
     } else tgt = kid.position.clone();
     return {
       tgt: tgt,
-      pos: new THREE.Vector3(tgt.x + Math.sin(yawView) * Math.cos(pitch) * d, Math.sin(pitch) * d, tgt.z + Math.cos(yawView) * Math.cos(pitch) * d)
+      pos: new THREE.Vector3(tgt.x + Math.sin(yawView) * Math.cos(py) * d, hgt || Math.sin(py) * d, tgt.z + Math.cos(yawView) * Math.cos(py) * d)
     };
   }
   var pointers = {}, dragMoved = 0, pinchStart = 0, distStart = 0;
@@ -1370,7 +1419,7 @@
     if (ids.length === 2) {
       var p1 = pointers[ids[0]], p2 = pointers[ids[1]];
       var now = Math.hypot(p1.x - p2.x, p1.y - p2.y);
-      if (pinchStart > 0) { dist = Math.max(12, Math.min(55, distStart * pinchStart / now)); camMode = "follow"; }
+      if (pinchStart > 0) { dist = Math.max(7, Math.min(55, distStart * pinchStart / now)); camMode = "follow"; }
       dragMoved += 20;
       return;
     }
@@ -1378,7 +1427,7 @@
     yaw -= dx * 0.008;
     yawView -= dx * 0.008; // 手拖的時候馬上跟著轉
     camWalk.from -= dx * 0.008; camWalk.to -= dx * 0.008; // 走路中拖動：整段的轉向一起偏過去，放手後不會彈回
-    pitch = Math.max(0.45, Math.min(1.35, pitch + dy * 0.005));
+    pitch = Math.max(0.12, Math.min(1.35, pitch + dy * 0.005));
   });
   canvas.addEventListener("pointerup", function (e) {
     var wasTap = pointers[e.pointerId] && Object.keys(pointers).length === 1 && dragMoved < 8;
@@ -1389,7 +1438,7 @@
   canvas.addEventListener("wheel", function (e) {
     e.preventDefault();
     camMode = "follow";
-    dist = Math.max(12, Math.min(55, dist * (e.deltaY > 0 ? 1.1 : 0.9)));
+    dist = Math.max(7, Math.min(55, dist * (e.deltaY > 0 ? 1.1 : 0.9)));
   }, { passive: false });
 
   var ray = new THREE.Raycaster();
@@ -1553,9 +1602,15 @@
   // 到站時鏡頭轉到建築正面（建築照真實位置朝向馬路，有些背對預設鏡頭）
   // 到站時鏡頭的方向：平常方向往建築正面偏一點，最多 FACE_MAX；沒有建築就用平常方向
   function frontYaw(k) {
+    // 三玉國小在馬路南側、校門朝北：平常的鏡頭（從南邊往北看）會被校舍擋住，所以學校（和回到學校）直接從校門這一側看
+    if (ST[k].kind === "school") {
+      var si = ST.findIndex(function (z) { return z.kind === "school" && !z.noBuilding; });
+      if (si >= 0 && buildings[si]) return buildings[si].rotation.y + 0.45;
+    }
     if (ST[k].noBuilding || !buildings[k]) return BASE_YAW;
     var f = buildings[k].rotation.y + 0.45, d = Math.atan2(Math.sin(f - BASE_YAW), Math.cos(f - BASE_YAW));
-    return BASE_YAW + Math.max(-FACE_MAX, Math.min(FACE_MAX, d));
+    var fm = ST[k].faceMax || FACE_MAX;
+    return BASE_YAW + Math.max(-fm, Math.min(fm, d));
   }
   function faceStation(k) {
     var f = frontYaw(k);
@@ -1824,6 +1879,13 @@
     onResize();
     return cv;
   }
+  // 踏查日期：老師在分享視窗選（沒選就用今天），分享圖、影片開場、檔名都用這個
+  var walkDay = "";
+  function walkDate() {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(walkDay), d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date();
+    return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
+  }
+  function walkDateText() { var w = walkDate(); return w.y + "年" + w.m + "月" + w.d + "日"; }
   function makePoster() {
     var W = 1080, P = 48, INK = "#3b2f2a", F = "'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
     var list = ST.filter(function (s) { return s.learn; });
@@ -1847,8 +1909,7 @@
       c.fillStyle = INK; c.textBaseline = "alphabetic"; c.textAlign = "left";
       c.font = "bold 64px " + F; c.fillText(TOUR.title, P, 110);
       c.font = "34px " + F; c.fillStyle = "#7a6656";
-      var d = new Date();
-      c.fillText((TOUR.subtitle || "") + "　" + (d.getMonth() + 1) + "月" + d.getDate() + "日", P, 165);
+      c.fillText((TOUR.subtitle || "") + "　" + walkDateText(), P, 165);
       c.font = "30px " + F;
       c.fillText("我們走過的路，變成了一張地圖！", P, 215);
       var y = 250;
@@ -1885,6 +1946,44 @@
       (have ? "目前有 " + have + " 站放了照片。" : "<b>還沒有放照片</b>：在每一站的卡片上點「放照片」。")));
     var lb = el("label", "check", '<input type="checkbox" id="shareOk"> 我確認照片只拍到背影，沒有拍到臉、名牌、書包或水壺上的名字');
     box.appendChild(lb);
+    // 踏查日期：寫在分享圖和影片開場（沒選就用今天）
+    var dayRow = el("label", "dayPick", '<span class="lb">踏查日期</span> <input type="date" id="walkDay">');
+    box.appendChild(dayRow);
+    var dayIn = dayRow.querySelector("input");
+    if (!walkDay) { var t = new Date(); walkDay = t.getFullYear() + "-" + ("0" + (t.getMonth() + 1)).slice(-2) + "-" + ("0" + t.getDate()).slice(-2); }
+    dayIn.value = walkDay;
+    dayIn.onchange = function () { walkDay = dayIn.value; }; // 清空就用今天
+    // 背景音樂：內建合成音樂（沒有版權問題）／老師自己選的音樂檔（版權由老師確認）／不要音樂
+    var mus = el("div", "musicPick");
+    mus.innerHTML = '<div class="lb">影片背景音樂</div>' +
+      '<label><input type="radio" name="mus" value="builtin"> 內建輕快音樂（沒有版權問題）</label>' +
+      '<label><input type="radio" name="mus" value="file"> 我的音樂檔（mp3、m4a、wav）<span id="musName"></span></label>' +
+      '<label><input type="radio" name="mus" value="none"> 不要音樂</label>' +
+      '<input type="file" id="musFile" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden>' +
+      '<div class="note small" id="musNote"></div>';
+    box.appendChild(mus);
+    Array.prototype.forEach.call(mus.querySelectorAll("input[name=mus]"), function (r) {
+      r.checked = r.value === filmMusic.mode;
+      r.onchange = function () {
+        filmMusic.mode = r.value;
+        if (r.value === "file" && !filmMusic.buf) $("musFile").click();
+        musRefresh();
+      };
+    });
+    $("musFile").onchange = function () {
+      var f = this.files && this.files[0];
+      if (!f) { if (!filmMusic.buf) { filmMusic.mode = "builtin"; mus.querySelector("input[value=builtin]").checked = true; } musRefresh(); return; }
+      f.arrayBuffer().then(function (ab) { filmMusic.buf = ab; filmMusic.name = f.name; filmMusic.mode = "file"; musRefresh(); });
+    };
+    function musRefresh() {
+      mus.querySelector("input[value=" + filmMusic.mode + "]").checked = true;
+      $("musName").textContent = filmMusic.buf ? "：" + filmMusic.name : "";
+      $("musNote").textContent = filmMusic.mode === "file"
+        ? "請確認這首音樂可以在班級群組分享（自己錄的、授權免費的音樂比較安心）。音樂會自動剪成影片長度，結尾淡出。" + (filmMusic.buf ? "" : "還沒選檔案，按上面的選項再選一次。")
+        : filmMusic.mode === "none" ? "影片沒有聲音。" : "";
+      if (filmMusic.mode === "file" && !filmMusic.buf) $("musNote").textContent = "請選一個音樂檔。";
+    }
+    musRefresh();
     var row = el("div", "row");
     var mk = el("button", "btn", "做分享圖");
     var mv = el("button", "btn", "做分享影片（約 " + filmLength() + " 秒）");
@@ -1938,7 +2037,7 @@
   }
   // 分享到 LINE（手機、iPad 的分享選單），不能分享就下載
   function giveFile(blob, ext, what) {
-    var d = new Date(), fname = "community-walk-" + (d.getMonth() + 1) + "-" + d.getDate() + "." + ext;
+    var d = walkDate(), fname = "community-walk-" + d.y + "-" + d.m + "-" + d.d + "." + ext;
     function download(blob) {
       try {
         var a = document.createElement("a");
@@ -1958,9 +2057,9 @@
   /* ---------- 家長分享影片（像 Relive 那樣的 3D 飛行影片） ----------
    * 直接錄這張 3D 地圖：先看全圖和標題 → 小隊一站一站走，路線一段一段畫出來 → 到站時照片彈出來 →
    * 最後回到全圖「我們走過 N 個地方」。在老師的電腦上做好，下載或傳到 LINE，照片不會上傳到網路。
-   * 時間長短：FILM_SPEED（走路速度）、FILM.intro／photo／empty／outro（秒）。 */
+   * 時間長短：FILM_SPEED（走路速度，站上寫 filmSlow 可再放慢）、FILM.intro／hold／photo／empty／outro（秒）。 */
   var FILM_W = 1080, FILM_H = 1080, FILM_SPEED = 16;
-  var FILM = { intro: 3.5, arrive: 1.0, photo: 2.4, empty: 1.8, outro: 5 };
+  var FILM = { intro: 3.5, hold: 1.5, photo: 2.4, empty: 1.5, outro: 7 }; // hold：小隊停好後幾秒才出現照片；回到學校後直接拉到上空俯拍（outro），徽章同時出現
   var FONT = "'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
   var film = { on: false };
   // 路線的彩帶：沿著路線鋪一條橘色的帶子，影片裡一段一段畫出來
@@ -1986,9 +2085,9 @@
   function filmLength() {
     var t = FILM.intro + FILM.outro;
     ST.forEach(function (stn, k) {
-      if (k > 0) t += (cum[stn.at] - cum[ST[k - 1].at]) / FILM_SPEED + 0.25;
+      if (k > 0) t += (cum[stn.at] - cum[ST[k - 1].at]) / (FILM_SPEED * (stn.filmSlow || 1)) + 0.25;
       var n = (photos[stn.id] || []).length;
-      t += FILM.arrive + (n ? n * FILM.photo : FILM.empty);
+      t += FILM.hold + (n ? n * FILM.photo : FILM.empty);
     });
     return Math.round(t);
   }
@@ -1999,8 +2098,106 @@
     return null;
   }
 
+  var WC_CONFIG = { codec: "avc1.640028", width: FILM_W, height: FILM_H, bitrate: 6000000, framerate: 30 };
+  /* ---------- 影片的背景音樂 ----------
+   * 內建音樂：用 Web Audio 當場合成（C 大調五聲音階的小旋律、和弦、低音），沒有用任何現成音樂，所以沒有版權問題。
+   * 老師的音樂檔：解碼後循環、剪成影片長度。兩種都先用 OfflineAudioContext 算好整段，再用 AudioEncoder 轉成 AAC 放進 MP4。 */
+  var filmMusic = { mode: "builtin", buf: null, name: "" };
+  var AUDIO_RATE = 44100;
+  // 優先 AAC（所有播放器、iPhone、LINE 都能播）；這台電腦的瀏覽器不能編 AAC 時退而用 Opus（Chrome、新版 Safari 能播，舊播放器可能沒聲音）
+  var AUDIO_CFGS = [
+    { name: "aac", cfg: { codec: "mp4a.40.2", sampleRate: AUDIO_RATE, numberOfChannels: 2, bitrate: 128000 } },
+    { name: "opus", cfg: { codec: "opus", sampleRate: AUDIO_RATE, numberOfChannels: 2, bitrate: 128000 } }
+  ];
+  var audioPick = null; // 這次錄影選到的 { name, cfg }
+  function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function synthMusic(ctx, dur) {
+    var master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, 0);
+    master.gain.linearRampToValueAtTime(0.9, 1.2);
+    master.gain.setValueAtTime(0.9, Math.max(1.3, dur - 3));
+    master.gain.linearRampToValueAtTime(0.0001, dur);
+    var comp = ctx.createDynamicsCompressor();
+    master.connect(comp); comp.connect(ctx.destination);
+    function note(t, midi, len, type, vol) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.value = mtof(midi);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t + len + 0.05);
+    }
+    var beat = 60 / 104, bars = [
+      { root: 48, tri: [60, 64, 67], mel: [76, 79, 81, 79, 76, 74, 72, 74] },   // C
+      { root: 45, tri: [57, 60, 64], mel: [81, 79, 76, 79, 81, 84, 81, 79] },   // Am
+      { root: 41, tri: [57, 60, 65], mel: [77, 81, 84, 81, 77, 76, 74, 72] },   // F
+      { root: 43, tri: [59, 62, 67], mel: [79, 83, 79, 74, 79, 83, 86, 83] }    // G
+    ];
+    var barLen = beat * 4, n = Math.ceil(dur / barLen);
+    for (var b = 0; b < n; b++) {
+      var bar = bars[b % 4], t0 = b * barLen;
+      bar.tri.forEach(function (m) { note(t0, m, barLen * 0.95, "triangle", 0.05); });          // 柔和的和弦墊底
+      [0, 1, 2, 3].forEach(function (i) { note(t0 + i * beat, i % 2 ? bar.root + 7 : bar.root, beat * 0.8, "sine", 0.2); }); // 低音
+      bar.mel.forEach(function (m, i) { note(t0 + i * beat / 2, m, beat * 0.45, "triangle", 0.13); }); // 旋律（像music box）
+    }
+  }
+  function renderMusic(dur) {
+    var frames = Math.ceil(dur * AUDIO_RATE);
+    var Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    var ctx = new Off(2, frames, AUDIO_RATE);
+    if (filmMusic.mode === "file" && filmMusic.buf) {
+      var AC = window.AudioContext || window.webkitAudioContext, dec = new AC();
+      return new Promise(function (ok, no) { dec.decodeAudioData(filmMusic.buf.slice(0), ok, no); }).then(function (ab) {
+        try { dec.close(); } catch (e) {}
+        var src = ctx.createBufferSource(); src.buffer = ab; src.loop = true;
+        var g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, 0);
+        g.gain.linearRampToValueAtTime(0.85, 1);
+        g.gain.setValueAtTime(0.85, Math.max(1.1, dur - 3));
+        g.gain.linearRampToValueAtTime(0.0001, dur);
+        src.connect(g); g.connect(ctx.destination); src.start(0);
+        return ctx.startRendering();
+      });
+    }
+    synthMusic(ctx, dur);
+    return ctx.startRendering();
+  }
+  // 把算好的聲音切成小段，交給 AudioEncoder，再放進 MP4
+  function encodeMusic(abuf, muxer) {
+    return new Promise(function (ok, no) {
+      var err = null;
+      var enc = new AudioEncoder({
+        output: function (chunk, meta) { try { muxer.addAudioChunk(chunk, meta); } catch (e) { err = e; } },
+        error: function (e) { err = e; }
+      });
+      enc.configure(audioPick.cfg);
+      var ch0 = abuf.getChannelData(0), ch1 = abuf.numberOfChannels > 1 ? abuf.getChannelData(1) : ch0, N = abuf.length, BLK = 4096;
+      for (var i = 0; i < N; i += BLK) {
+        var n = Math.min(BLK, N - i), data = new Float32Array(n * 2);
+        data.set(ch0.subarray(i, i + n), 0); data.set(ch1.subarray(i, i + n), n);
+        var ad = new AudioData({ format: "f32-planar", sampleRate: AUDIO_RATE, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / AUDIO_RATE * 1e6), data: data });
+        enc.encode(ad); ad.close();
+      }
+      enc.flush().then(function () { enc.close(); err ? no(err) : ok(); }, no);
+    });
+  }
+
   function startFilm() {
-    var mime = pickMime();
+    var wcCfg = null;
+    var pre = (window.VideoEncoder && window.VideoFrame && window.Mp4Muxer) ? VideoEncoder.isConfigSupported(WC_CONFIG).then(function (r) { return r && r.supported ? r.config : null; }).catch(function () { return null; }) : Promise.resolve(null);
+    pre.then(function (cfg) {
+      wcCfg = cfg;
+      if (!cfg || filmMusic.mode === "none" || !window.AudioEncoder || !window.AudioData || !(window.OfflineAudioContext || window.webkitOfflineAudioContext)) { startFilm2(cfg, false); return; }
+      audioPick = null;
+      AudioEncoder.isConfigSupported(AUDIO_CFGS[0].cfg).then(function (r) {
+        if (r && r.supported) { audioPick = AUDIO_CFGS[0]; return; }
+        return AudioEncoder.isConfigSupported(AUDIO_CFGS[1].cfg).then(function (r2) { if (r2 && r2.supported) audioPick = AUDIO_CFGS[1]; });
+      }).catch(function () {}).then(function () { startFilm2(cfg, !!audioPick); });
+    });
+  }
+  function startFilm2(wcCfg, withAudio) {
+    var mime = wcCfg ? "video/mp4" : pickMime();
     if (!mime) { filmError("這台電腦的瀏覽器不能錄影片。請用電腦上的 Chrome，或 iPad 的 Safari 再試一次。"); return; }
     making = true;
     var urls = [];
@@ -2015,8 +2212,8 @@
       var cv = document.createElement("canvas");
       cv.width = FILM_W; cv.height = FILM_H;
       film = {
-        on: true, cv: cv, c: cv.getContext("2d"), imgs: imgs, k: 0, phase: "intro", t: 0, T: 0, len: filmLength(),
-        keep: { s: walkS, yaw: yaw, yawView: yawView, camMode: camMode }, chunks: [], mime: mime, cancelled: false
+        on: true, speed: 1, cv: cv, c: cv.getContext("2d"), imgs: imgs, plan: filmPlan(), boxes: filmBoxes(), k: 0, phase: "intro", t: 0, T: 0, len: filmLength(),
+        keep: { s: walkS, yaw: yaw, yawView: yawView, camMode: camMode }, chunks: [], mime: mime, cancelled: false, wc: wcCfg
       };
       filmBox("making");
       camMode = "follow";
@@ -2027,6 +2224,43 @@
       walkS = walkTarget = cum[ST[0].at]; walking = false; arriveCb = null;
       ribbon.visible = true; showRibbon(0);
       first = true; // 鏡頭直接跳到全圖，不從現在的位置飛過去
+      // 優先用 WebCodecs + mp4-muxer：做出來的 MP4 有完整的時間索引，播放器可以拉進度條。
+      // MediaRecorder 做的檔沒有索引（片段式 MP4／WebM 沒有長度），下載後拉不了進度條，只當備用。
+      if (film.wc) {
+        try {
+          var muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: "avc", width: FILM_W, height: FILM_H }, audio: withAudio ? { codec: audioPick.name, numberOfChannels: 2, sampleRate: AUDIO_RATE } : undefined, fastStart: "in-memory" });
+          var enc = new VideoEncoder({
+            output: function (chunk, meta) { try { muxer.addVideoChunk(chunk, meta); } catch (e) { film.encErr = film.encErr || e; } },
+            error: function (e) { film.encErr = e; }
+          });
+          enc.configure(film.wc);
+          film.muxer = muxer; film.enc = enc; film.nFrame = 0;
+          var musicFailed = false;
+          film.rec = {
+            stop: function () {
+              var f = film;
+              if (f.cancelled) { try { enc.close(); } catch (e) {} return; }
+              var dur = (f.lastTs || f.T) / 1e6 + 0.1;
+              enc.flush().then(function () {
+                if (!withAudio) return;
+                return renderMusic(dur).then(function (abuf) { return encodeMusic(abuf, muxer); }).catch(function (e) {
+                  // 音樂出錯就放棄音樂，影片還是要能存
+                  console.warn("music failed", e);
+                  musicFailed = true;
+                  throw e;
+                });
+              }).then(function () {
+                muxer.finalize();
+                filmBox("done", new Blob([muxer.target.buffer], { type: "video/mp4" }), withAudio && audioPick.name === "opus" ? "這台電腦的瀏覽器不能做 AAC 聲音，背景音樂用了 Opus 格式：電腦的 Chrome 和新版 iPhone 能播，有些舊播放器可能沒有聲音。要傳給家長，建議用 Windows／Mac 版 Chrome 或 iPad 的 Safari 做。" : "");
+              }).catch(function (e) {
+                if (musicFailed) { filmError("背景音樂做不出來（" + (e && e.message || e) + "）。請在設定選「不要音樂」，或換一個音樂檔再試一次。"); }
+                else filmError("影片存檔時出錯：" + (e && e.message || e));
+              });
+            }
+          };
+          return;
+        } catch (e) { film.wc = null; film.muxer = null; film.enc = null; }
+      }
       var stream = cv.captureStream(30);
       var rec;
       try { rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 }); }
@@ -2041,6 +2275,19 @@
       };
       rec.start(1000);
     });
+  }
+  // 把這一幀交給編碼器；時間戳用影片自己的時間（不是現實時間），電腦慢也不會讓影片變卡
+  function filmEncode() {
+    var f = film;
+    if (!f.enc) return;
+    if (f.encErr) { f.cancelled = true; var m = f.encErr.message; f.encErr = null; endFilm(); closeFilm(); filmError("影片編碼出錯：" + m); return; }
+    if (f.enc.encodeQueueSize > 6) return; // 編碼來不及就略過這一幀
+    if (f.T0 == null) f.T0 = f.T; // MP4 的第一幀時間一定要是 0
+    var fr = new VideoFrame(f.cv, { timestamp: Math.round((f.T - f.T0) * 1e6), duration: 33333 });
+    f.lastTs = Math.round((f.T - f.T0) * 1e6);
+    f.enc.encode(fr, { keyFrame: f.nFrame % 60 === 0 });
+    fr.close();
+    f.nFrame++;
   }
   function endFilm() {
     var k = film.keep;
@@ -2064,14 +2311,14 @@
   // 每一幀：照時間表推進（開場 → 走路 → 到站看照片 → … → 結尾）
   function filmTick(dt) {
     var f = film;
-    f.t += dt; f.T += dt;
+    f.t += dt; f.T += dt; f.dt = dt;
     if (f.phase === "intro" && f.t > FILM.intro) { f.phase = "arrive"; f.t = 0; }
     else if (f.phase === "arrive") {
-      var n = f.imgs[f.k].length, stay = FILM.arrive + (n ? n * FILM.photo : FILM.empty);
+      var n = f.imgs[f.k].length, stay = FILM.hold + (n ? n * FILM.photo : FILM.empty);
       if (f.t > stay) {
-        if (f.k + 1 >= ST.length) { f.phase = "outro"; f.t = 0; }
+        if (f.k + 1 >= ST.length) { f.phase = "outro"; f.t = 0; } // 回到學校後直接拉到上空俯拍，接著徽章
         else {
-          f.k++; f.phase = "walk"; f.t = 0;
+          f.k++; f.phase = "walk"; f.t = 0; f.speed = ST[f.k].filmSlow || 1;
           walkTarget = cum[ST[f.k].at]; walking = true;
           arriveCb = function () { if (film.on) { film.phase = "arrive"; film.t = 0; } };
         }
@@ -2086,17 +2333,128 @@
     var bar = $("filmBar");
     if (bar) bar.style.width = Math.min(100, f.T / f.len * 100) + "%";
   }
-  // 影片裡的鏡頭：開場、結尾看全圖；走路時在小隊斜後上方（方向固定）；到站時拉近、看建築正面
-  function filmCam() {
-    var tgt, d, py = 1.0, yw = BASE_YAW;
-    if (film.phase === "intro" || film.phase === "outro" || film.phase === "end") { tgt = new THREE.Vector3(-2, 0, -6); d = 108; py = 1.05; }
-    else if (film.phase === "walk") { tgt = kid.position.clone(); d = 40; }
-    else {
-      var s = ST[film.k];
-      tgt = new THREE.Vector3((s.pos[0] + kid.position.x) / 2, 2, (s.pos[1] + kid.position.z) / 2);
-      d = 30; yw = frontYaw(film.k);
+  /* 影片鏡頭（空拍機）。原則：要看得到「建築正面」和「小隊」。
+   * 到站：鏡頭在小隊背後（和建築相反的那一側），從高處往下看：小隊在前面、建築正面在後面。
+   *       建築在馬路右邊，鏡頭就在小隊左邊。
+   * 走路：和上一站在同一側（角度差小於 FILM_SAME）就不轉，空拍機水平移動；
+   *       換邊時走到一半才慢慢繞到下一站的位置，繞得多就先拉高、從小隊頭頂繞過去；
+   *       站上寫了 filmChase 的（data/tour.js），走路時先跟在小隊後面，快到站才轉過去。
+   * 鏡頭被別的建築擋住時自動升高（filmPitch，用 filmBoxes 檢查）。 */
+  var FILM_SAME = 0.5;  // 兩站的視角差小於這個弧度（約 29 度）就視為同一側，鏡頭不轉
+  var FILM_TURN = 1.0;  // 鏡頭每秒最多轉幾弧度
+  function filmPlan() {
+    var prev = null;
+    return ST.map(function (stn, k) {
+      var fb = k;
+      // 學校（含「回到學校」）看的是校舍本身
+      if (stn.kind === "school" && (stn.noBuilding || !buildings[k])) fb = ST.findIndex(function (z, j) { return z.kind === "school" && !z.noBuilding && buildings[j]; });
+      var A = pts[stn.at], B = fb >= 0 && buildings[fb] ? buildings[fb].position : new THREE.Vector3(stn.pos[0], 0, stn.pos[1]);
+      var yw = Math.atan2(A.x - B.x, A.z - B.z);
+      if (stn.filmView && stn.filmView.yaw != null) yw = prev != null ? angTo(prev, stn.filmView.yaw) : stn.filmView.yaw; // 站上指定視角
+      else if (prev != null) yw = Math.abs(angTo(prev, yw) - prev) < FILM_SAME ? prev : angTo(prev, yw);
+      prev = yw;
+      return { yaw: yw, A: A, B: B, fb: fb };
+    });
+  }
+  function filmBoxes() {
+    return buildings.map(function (g) { g.updateMatrixWorld(true); return new THREE.Box3().setFromObject(g); });
+  }
+  var filmRay = new THREE.Ray(), filmHit = new THREE.Vector3();
+  function blockedBy(boxes, skip, from, to) {
+    var len = from.distanceTo(to);
+    filmRay.origin.copy(from); filmRay.direction.copy(to).sub(from).normalize();
+    for (var j = 0; j < boxes.length; j++) {
+      if (j === skip || boxes[j].containsPoint(from)) continue; // 起點已經在框裡的（例如公園的大框）不算擋住
+      var h = filmRay.intersectBox(boxes[j], filmHit);
+      if (h && h.distanceTo(from) < len) return true;
     }
-    return { tgt: tgt, pos: new THREE.Vector3(tgt.x + Math.sin(yw) * Math.cos(py) * d, Math.sin(py) * d, tgt.z + Math.cos(yw) * Math.cos(py) * d) };
+    return false;
+  }
+  function camAt(tgt, yw, py, d) {
+    return new THREE.Vector3(tgt.x + Math.sin(yw) * Math.cos(py) * d, tgt.y + Math.sin(py) * d, tgt.z + Math.cos(yw) * Math.cos(py) * d);
+  }
+  // 從想要的仰角開始往上試，直到鏡頭到小隊、鏡頭到建築中間沒有別的建築擋住
+  function filmPitch(tgt, yw, py, d, pl, seeBuilding) {
+    var sq = new THREE.Vector3(kid.position.x, 1.5, kid.position.z), bd = new THREE.Vector3(pl.B.x, 2.5, pl.B.z);
+    // 先連「建築有沒有被別的擋住」一起檢查，最多只升 0.3 弧度（屋外的樹、車也算在框裡，不然會一直升到幾乎俯視）；
+    // 還是不行，就只檢查鏡頭到小隊有沒有被擋
+    for (var pass = seeBuilding ? 0 : 1; pass < 2; pass++) {
+      for (var q = py, lim = pass ? 1.3 : py + 0.3; q < lim; q += 0.08) {
+        var cp = camAt(tgt, yw, q, d);
+        // 鏡頭到小隊：連這一站的建築也要算（不能鑽進自己要看的建築）
+        if (!blockedBy(film.boxes, -1, sq, cp) && !(pass === 0 && blockedBy(film.boxes, pl.fb, cp, bd))) return q;
+      }
+    }
+    return 1.3;
+  }
+  // 到站時，小隊和建築都要放進畫面（下方留給站名橫幅）：放不進去就把鏡頭往後退
+  var fitCam = new THREE.PerspectiveCamera(45, 1, 0.1, 600), fitV = new THREE.Vector3();
+  function filmFit(tgt, yw, py, d0, pl) {
+    var bx = film.boxes[pl.fb];
+    if (!bx || ST[pl.fb].kind === "school") return d0; // 校舍太大，不用特別退後
+    var c = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3()), top = bx.max.y, pts4 = [[pl.A.x, 0, pl.A.z], [pl.A.x, 2.2, pl.A.z], [c.x, 0.5, c.z]];
+    [-1, 1].forEach(function (a) { [-1, 1].forEach(function (b) { pts4.push([c.x + a * sz.x * 0.3, top, c.z + b * sz.z * 0.3]); }); });
+    for (var d = d0; d < d0 * 1.25; d += 1) {
+      fitCam.position.copy(camAt(tgt, yw, py, d)); fitCam.lookAt(tgt); fitCam.updateMatrixWorld(true);
+      var ok = pts4.every(function (q) { fitV.set(q[0], q[1], q[2]).project(fitCam); return Math.abs(fitV.x) < 0.88 && fitV.y > -0.7 && fitV.y < 0.9; });
+      if (ok) return d;
+    }
+    return d0 * 1.25;
+  }
+  function filmCam() {
+    var f = film, tgt, d, py, yw = BASE_YAW, dt = f.dt || 0.033, lift = 0;
+    if (f.phase === "intro" || f.phase === "outro" || f.phase === "end") {
+      // 開場、結尾：看全圖（高處）；結尾飛到路線三角形的正中間俯拍
+      tgt = f.phase === "intro" ? new THREE.Vector3(-2, 0, -6) : new THREE.Vector3(-2, 0, 2); d = f.phase === "intro" ? 108 : 100; py = f.phase === "intro" ? 1.05 : 1.3;
+      f.pyV = py;
+      // 開場後半在高處先轉到第一站的方向，再俯衝下去，才不會從校舍側面切進去
+      if (f.phase === "intro" && f.t > 1) yw = f.plan[0].yaw;
+    } else {
+      var pl = f.plan[f.k], prev = f.k > 0 ? f.plan[f.k - 1] : null, st = ST[f.k];
+      var s0 = f.k > 0 ? cum[ST[f.k - 1].at] : 0, s1 = cum[st.at];
+      var p = f.phase === "walk" ? Math.max(0, Math.min(1, (walkS - s0) / ((s1 - s0) || 1))) : 1;
+      var w = ease((p - 0.35) / 0.65); // 目標點、距離從「跟著小隊」慢慢變成「小隊和建築中間」
+      var vw = st.filmView || {}, fr = vw.focus != null ? vw.focus : 0.25;
+      var focus = new THREE.Vector3(pl.A.x + (pl.B.x - pl.A.x) * fr, 2, pl.A.z + (pl.B.z - pl.A.z) * fr);
+      tgt = new THREE.Vector3(kid.position.x, 1.3, kid.position.z).lerp(focus, w);
+      // 小隊離建築越遠，鏡頭拉越遠，兩個才同時放得進畫面
+      var dA = vw.d || 17 + Math.max(0, pl.A.distanceTo(pl.B) - 8) * 0.7, pA = vw.pitch || 0.52;
+      if (!vw.d && w > 0.5) dA = filmFit(focus, pl.yaw, pA, dA, pl);
+      d = 13 + (dA - 13) * w; py = 0.45 + (pA - 0.45) * w;
+      if (f.phase === "walk" && prev) {
+        // 走路時的方向：先維持上一站的方向，走到一定程度才轉到這一站的方向
+        var seg = (s1 - s0) / (FILM_SPEED * (st.filmSlow || 1)), rot = Math.abs(angTo(prev.yaw, pl.yaw) - prev.yaw);
+        var p0 = Math.max(0, Math.min(0.7, 1 - rot / FILM_TURN / (seg || 1) * 0.8));
+        if (st.filmChase) {
+          // 空拍機先跟在小隊後面走，走到 60% 才轉過去
+          if (p < 0.6) { var dd = pointAt(walkS).d; yw = Math.atan2(-dd.x, -dd.z); } else yw = pl.yaw;
+        } else if (st.filmLead) {
+          // 空拍機在小隊前面、面對小隊走，走到 60% 才轉向建築
+          if (p < 0.6) { var dl = pointAt(walkS).d; yw = Math.atan2(dl.x, dl.z); } else yw = pl.yaw;
+        } else yw = p >= p0 ? pl.yaw : prev.yaw;
+      } else yw = pl.yaw;
+    }
+    // 方向用限速慢慢轉（不是直接搬鏡頭位置），不然轉 180 度時鏡頭會直接穿過小隊，看起來像瞬轉
+    if (f.yawV == null) f.yawV = yw;
+    if (f.tyaw == null || Math.abs(angTo(f.tyaw, yw) - f.tyaw) > 1e-4) {
+      f.tyaw = yw; f.rotFrom = f.yawV; f.rotTot = Math.abs(angTo(f.yawV, yw) - f.yawV);
+    }
+    var dy = angTo(f.yawV, yw) - f.yawV, big = f.phase === "intro" || f.phase === "outro" || f.phase === "end";
+    var cap = (f.phase === "outro" || f.phase === "end" ? 0.6 : big ? 1.2 : FILM_TURN) * dt;
+    f.yawV += Math.max(-cap, Math.min(cap, dy * (1 - Math.pow(0.02, dt))));
+    // 轉得多的時候先拉高，從小隊頭頂繞過去（轉到一半最高）
+    if (!big && f.rotTot > 0.05) {
+      var u = Math.max(0, Math.min(1, 1 - Math.abs(angTo(f.yawV, f.tyaw) - f.yawV) / f.rotTot));
+      lift = 0.75 * Math.max(0, Math.min(1, (f.rotTot - 1.2) / 1.2)) * Math.sin(Math.PI * u); // 轉超過約 70 度才開始拉高
+    }
+    if (!big) {
+      var want = filmPitch(tgt, f.yawV, py + lift, d, f.plan[f.k], f.phase === "arrive"); // 被擋住就再升高（到站才檢查建築有沒有被別的擋住）
+      if (f.pyV == null) f.pyV = want;
+      f.pyV += Math.max(-0.7 * dt, Math.min(2.5 * dt, want - f.pyV)); // 升得快、降得慢
+      py = f.pyV;
+    }
+    if (!big) { if (f.dV == null) f.dV = d; f.dV += Math.max(-6 * dt, Math.min(6 * dt, d - f.dV)); d = f.dV; } else f.dV = null; // 退後、拉近都慢慢來（從全圖俯衝下來時不限速）
+    return { tgt: tgt, pos: camAt(tgt, f.yawV, py, d) };
   }
   function ease(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
   function pill(c, x, y, w, h, fill, line) {
@@ -2116,25 +2474,24 @@
       c.fillStyle = INK; c.fillText(TOUR.title, 56, 62);
     }
     if (f.phase === "intro" || f.phase === "outro" || f.phase === "end") {
-      var a = f.phase === "intro" ? ease(f.t / 0.6) * (1 - ease((f.t - FILM.intro + 0.5) / 0.5)) : ease(f.t / 0.8);
+      var a = f.phase === "intro" ? ease(f.t / 0.6) * (1 - ease((f.t - FILM.intro + 0.5) / 0.5)) : ease((f.t - 1.2) / 1.5); // 結尾：鏡頭慢慢拉高，徽章卡片同時淡入
       c.save(); c.globalAlpha = a;
       var bw = 860, bh = f.phase === "intro" ? 300 : 480, bx = (W - bw) / 2, by = (H - bh) / 2 - 40;
       roundRect(c, bx, by, bw, bh, 36); c.fillStyle = "rgba(255,250,240,.95)"; c.fill();
       c.lineWidth = 6; c.strokeStyle = INK; c.stroke();
       c.textAlign = "center"; c.fillStyle = INK;
       if (f.phase === "intro") {
-        var dd = new Date();
         c.font = "bold 76px " + FONT; c.fillText(TOUR.title, W / 2, by + 105);
         c.font = "38px " + FONT; c.fillStyle = "#7a6656";
-        c.fillText((TOUR.subtitle || "") + "　" + (dd.getMonth() + 1) + "月" + dd.getDate() + "日", W / 2, by + 185);
+        c.fillText((TOUR.subtitle || "") + "　" + walkDateText(), W / 2, by + 185);
         c.fillStyle = "#e8704a"; c.font = "bold 40px " + FONT; c.fillText("出發！", W / 2, by + 245);
       } else {
         c.font = "bold 64px " + FONT; c.fillText("我們走過 " + ST.length + " 個地方！", W / 2, by + 85);
-        var per = Math.min(ST.length, 5), sz = 110, gap = 30, rows = Math.ceil(ST.length / per);
+        var per = Math.min(ST.length, 6), sz = 104, gap = 24, rows = Math.ceil(ST.length / per);
         ST.forEach(function (stn, k) {
           var r = Math.floor(k / per), inRow = Math.min(per, ST.length - r * per), col = k - r * per;
           var x0 = W / 2 - (inRow * sz + (inRow - 1) * gap) / 2 + col * (sz + gap), y0 = by + 140 + r * (sz + 20);
-          var pop = ease((f.t - 0.3 - k * 0.12) / 0.3);
+          var pop = ease((f.t - 2.4 - k * 0.2) / 0.3);
           if (pop <= 0) return;
           c.save(); c.translate(x0 + sz / 2, y0 + sz / 2); c.scale(pop, pop);
           c.beginPath(); c.arc(0, 0, sz / 2, 0, Math.PI * 2); c.fillStyle = "#cfeeda"; c.fill();
@@ -2172,7 +2529,7 @@
     c.restore();
     var list = f.imgs[f.k];
     if (!list.length) return;
-    var pt = f.t - FILM.arrive * 0.6, j = Math.min(list.length - 1, Math.floor(pt / FILM.photo));
+    var pt = f.t - FILM.hold, j = Math.min(list.length - 1, Math.floor(pt / FILM.photo));
     if (pt < 0) return;
     var lt = pt - j * FILM.photo, im = list[j];
     var pw = 760, ph = Math.round(Math.max(380, Math.min(560, pw * im.height / im.width)));
@@ -2189,7 +2546,7 @@
   }
 
   // 影片的視窗：做的時候看預覽和進度（只能按「取消」）；做好後播放、傳到 LINE 或下載
-  function filmBox(mode, blob) {
+  function filmBox(mode, blob, warn) {
     var box = $("filmBox");
     box.innerHTML = "";
     if (mode === "making") {
@@ -2211,6 +2568,7 @@
       var v = document.createElement("video");
       v.controls = true; v.playsInline = true; v.src = URL.createObjectURL(blob); v.className = "filmPrev";
       box.appendChild(v);
+      if (warn) box.appendChild(el("p", "note", warn));
       var webm = /webm/.test(blob.type);
       if (webm) box.appendChild(el("p", "note", "這台電腦做出來的是 WebM 格式，iPhone 可能播不了。要給家長看，建議改用 iPad 的 Safari 或新版 Chrome 做（會是 MP4）。"));
       var row2 = el("div", "row");
@@ -2289,7 +2647,7 @@
     tourTick(dt);
     if (film.on) filmTick(dt);
     if (walking && !(tour.on && tour.paused)) {
-      var step = (film.on ? FILM_SPEED : 9) * dt;
+      var step = (film.on ? FILM_SPEED * (film.speed || 1) : 9) * dt;
       if (Math.abs(walkTarget - walkS) <= step) {
         walkS = walkTarget;
         walking = false;
@@ -2322,15 +2680,17 @@
     });
     var n = nextIndex();
     // 全圖時站牌放大（畫面越窄鏡頭拉越遠，站牌也跟著放大），名字才看得清楚
-    var sc = camMode === "overview" ? 1.6 * Math.max(1, Math.min(1.7, 1.75 / camera.aspect)) : 0.9;
+    var recalling = film.on && film.phase === "recall" && film.t > 1.2 && film.t < 4.2; // 名稱泡泡顯示約 3 秒
+    var sc = recalling ? 1.7 : camMode === "overview" ? 1.6 * Math.max(1, Math.min(1.7, 1.75 / camera.aspect)) : 0.9;
     signs.forEach(function (sg, k) {
       var bounce = (k === n && !walking) ? Math.abs(Math.sin(time * 3)) * 0.6 : 0;
       sg.sprite.position.y = sg.sprite.userData.baseY + bounce;
       sg.sprite.scale.set(6.6 * sc * sg.ctx.canvas.width / 640, 2.27 * sc, 1);
-      var show = !film.on && (camMode === "overview" || (k === state.at && !walking && !cardOpen()));
+      var show = film.on ? recalling : (camMode === "overview" || (k === state.at && !walking && !cardOpen()));
       sg.sprite.visible = show;
-      if (show) fadeUnderTop(sg.sprite);
-      if (sg.photo) { sg.photo.visible = show; if (show) fadeUnderTop(sg.photo); }
+      if (show && !film.on) fadeUnderTop(sg.sprite);
+      if (film.on && show) sg.sprite.material.opacity = 1;
+      if (sg.photo) { sg.photo.visible = show && !film.on; if (show && !film.on) fadeUnderTop(sg.photo); }
     });
     ring.scale.setScalar(1 + Math.sin(time * 3) * 0.08);
     centerPick.forEach(function (cs) { cs.scale.set(6 * 1.6, 2.8 * 1.6, 1); cs.visible = camMode === "overview" && !film.on; });
@@ -2351,14 +2711,15 @@
     if (Math.abs(offNow - offWant) > 0.002) { offNow += (offWant - offNow) * (1 - Math.pow(0.03, dt)); applyOffset(); }
     else if (offNow !== offWant) { offNow = offWant; applyOffset(); }
     var c = film.on ? filmCam() : desiredCam();
-    var lerp = first ? 1 : 1 - Math.pow(film.on ? 0.15 : 0.05, dt);
+    var outro = film.on && (film.phase === "outro" || film.phase === "end");
+    var lerp = first ? 1 : 1 - Math.pow(film.on ? (outro ? 0.3 : 0.0005) : 0.05, dt); // 結尾拉高要慢
     first = false;
     camTarget.lerp(c.tgt, lerp);
     camPos.lerp(c.pos, lerp);
     camera.position.copy(camPos);
     camera.lookAt(camTarget);
     renderer.render(scene, camera);
-    if (film.on) filmFrame();
+    if (film.on) { filmFrame(); filmEncode(); }
     requestAnimationFrame(loop);
   }
   // 陰影：建築、樹、人物投影；地面接收

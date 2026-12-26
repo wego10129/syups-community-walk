@@ -90,7 +90,7 @@
   #card { position: fixed; top: 0; right: 0; bottom: 0; width: min(46vw, 560px); padding: 4.6rem .8rem .8rem 0; display: none; z-index: 10; pointer-events: none; }
   #card.show { display: flex; }
   #sheet { pointer-events: auto; flex: 1; display: flex; flex-direction: column; gap: .6rem; overflow-y: auto; border-radius: 22px; padding: .8rem 1rem 1rem;
-    background: #F7F4EC linear-gradient(rgba(27,40,54,.05) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, rgba(27,40,54,.05) 1px, transparent 1px) 0 0 / 22px 22px;
+    background: linear-gradient(rgba(27,40,54,.05) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, rgba(27,40,54,.05) 1px, transparent 1px) 0 0 / 22px 22px, #F7F4EC; /* 底色要放在最後一層，放前面整行會失效、卡片變透明 */
     border: 3px solid var(--line); box-shadow: 5px 5px 0 var(--line); animation: slide .3s ease-out; }
   @keyframes slide { from { transform: translateX(30px); opacity: .3; } }
   @media (orientation: portrait) {
@@ -121,6 +121,10 @@
   .block.learn.open { background: #DCFCE7; }
   .block.learn.open .ans { display: block; }
   .block.learn.open small { display: none; }
+  .musicPick { margin: .4rem 0 .6rem; padding: .5rem .8rem; border-radius: 14px; background: #fff; border: 2px solid #d9cdbb; font-size: 1.05rem; line-height: 1.8; }
+  .musicPick .lb { font-weight: bold; color: #7a6656; }
+  .musicPick label { display: block; cursor: pointer; }
+  .musicPick .small { font-size: .9rem; color: #7a6656; }
   .rules ol { margin: .1rem 0 0; padding-left: 1.5em; font-size: 1.2rem; }
   .foot { display: flex; gap: .6rem; margin-top: auto; padding-top: .3rem; flex-wrap: wrap; }
   /* 卡片內容很長（有照片）時，「下一站」按鈕還是固定在卡片底部，不用捲下去找 */
@@ -139,6 +143,9 @@
   #shareBox h3 { margin: .3rem 0 .4rem; font-size: 1.4rem; }
   .note { font-size: 1rem; line-height: 1.6; margin: .3rem 0; }
   .check { display: flex; gap: .5rem; align-items: flex-start; background: #FEF9C3; border-radius: 12px; padding: .5rem .7rem; margin: .6rem 0; font-size: 1rem; line-height: 1.5; }
+  .dayPick { display: flex; gap: .6rem; align-items: center; margin: .6rem 0; font-size: 1rem; }
+  .dayPick .lb { font-weight: 700; }
+  .dayPick input { font: inherit; min-height: 44px; padding: 0 .6rem; border: 2px solid #b6ab9c; border-radius: 10px; background: #fff; }
   .check input { width: 1.3rem; height: 1.3rem; flex: none; margin-top: .1rem; }
   .row { display: flex; gap: .6rem; }
   /* 家長分享影片：做的時候蓋住整個畫面（後面的 3D 畫面暫時改成影片尺寸） */
@@ -212,10 +219,11 @@
   setTimeout(function () { if (!window.__ok && !document.getElementById("bug").textContent) window.onerror("程式沒有跑完，可能是瀏覽器太舊或網路擋住了檔案", "", 0); }, 3000);
 </script>
 <script src="vendor/three.min.js"></script>
-<script src="data/tour.js?v=20261210"></script>
-<script src="js/zhuyin.js?v=20261210"></script>
-<script src="js/bpmf-font.js?v=20261210"></script>
-<script src="js/art.js?v=20261210"></script>
-<script src="js/game.js?v=20261210"></script>
+<script src="vendor/mp4-muxer.js"></script>
+<script src="data/tour.js?v=20261215"></script>
+<script src="js/zhuyin.js?v=20261215"></script>
+<script src="js/bpmf-font.js?v=20261215"></script>
+<script src="js/art.js?v=20261215"></script>
+<script src="js/game.js?v=20261215"></script>
 </body>
 </html>
